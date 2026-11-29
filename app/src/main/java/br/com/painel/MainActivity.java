@@ -50,7 +50,9 @@ public class MainActivity extends Activity {
         web.setWebViewClient(new WebViewClient() {
             @Override
             public void onReceivedError(WebView v, WebResourceRequest req, WebResourceError err) {
-                if (req.isForMainFrame()) procurar();   // o painel mudou de IP ou esta desligado
+                if (!req.isForMainFrame()) return;
+                if ("fora".equals(ipAtual)) mensagem("Sem internet", "Não deu para falar com o painel pela internet.", true);
+                else procurar();   // o painel mudou de IP ou esta desligado
             }
         });
         setContentView(web);
@@ -82,6 +84,7 @@ public class MainActivity extends Activity {
                 HttpURLConnection c = (HttpURLConnection) new URL("http://" + ip + "/info").openConnection();
                 c.setConnectTimeout(2500); c.setReadTimeout(2500);
                 ok = c.getResponseCode() == 200;
+                if (ok) guardarPonte(ler(c));
                 c.disconnect();
             } catch (Exception ignored) { }
             final boolean achou = ok;
@@ -103,7 +106,7 @@ public class MainActivity extends Activity {
                 sock.setBroadcast(true);
                 sock.setSoTimeout(1500);
                 byte[] msg = "PAINEL?".getBytes(StandardCharsets.US_ASCII);
-                for (int tentativa = 0; tentativa < 6 && achado == null; tentativa++) {
+                for (int tentativa = 0; tentativa < (temPonte() ? 3 : 6) && achado == null; tentativa++) {
                     sock.send(new DatagramPacket(msg, msg.length, InetAddress.getByName("255.255.255.255"), 4210));
                     try {
                         byte[] buf = new byte[64];
@@ -120,10 +123,45 @@ public class MainActivity extends Activity {
             final String ip = achado;
             ui.post(() -> {
                 procurando = false;
-                if (ip != null) abrir(ip);
-                else mensagem("Painel não encontrado", "Confira se o celular está no Wi Fi de casa e se o painel está ligado.", true);
+                if (ip != null) { abrir(ip); pegarInfo(ip); }
+                else if (temPonte()) abrirDeFora();
+                else mensagem("Painel não encontrado", "Na primeira vez, abra o app no Wi Fi de casa: ele aprende a chave do painel e depois funciona de qualquer lugar.", true);
             });
         }).start();
+    }
+
+    /** /info do painel traz o endereco da ponte e a chave; so da para pegar no Wi Fi de casa */
+    private void guardarPonte(String json) {
+        try {
+            org.json.JSONObject o = new org.json.JSONObject(json);
+            String p = o.optString("ponte", ""), k = o.optString("chave", "");
+            if (p.startsWith("https://") && !p.contains("SUBDOMINIO") && k.length() >= 24)
+                prefs.edit().putString("ponte", p).putString("chave", k).apply();
+        } catch (Exception ignored) { }
+    }
+
+    private static String ler(HttpURLConnection c) throws java.io.IOException {
+        java.io.InputStream in = c.getInputStream(); java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        byte[] b = new byte[512]; int n; while ((n = in.read(b)) > 0) out.write(b, 0, n);
+        return new String(out.toByteArray(), StandardCharsets.UTF_8);
+    }
+
+    private void pegarInfo(final String ip) {
+        new Thread(() -> {
+            try {
+                HttpURLConnection c = (HttpURLConnection) new URL("http://" + ip + "/info").openConnection();
+                c.setConnectTimeout(3000); c.setReadTimeout(3000);
+                if (c.getResponseCode() == 200) guardarPonte(ler(c));
+                c.disconnect();
+            } catch (Exception ignored) { }
+        }).start();
+    }
+
+    private boolean temPonte() { return prefs.getString("ponte", null) != null && prefs.getString("chave", null) != null; }
+
+    private void abrirDeFora() {
+        ipAtual = "fora";
+        web.loadUrl(prefs.getString("ponte", "") + "/?k=" + prefs.getString("chave", ""));
     }
 
     private void mensagem(String titulo, String detalhe, boolean botoes) {

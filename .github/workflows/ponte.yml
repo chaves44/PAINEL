@@ -1,0 +1,18 @@
+name: Ponte
+on:
+  push:
+    branches: [main]
+    paths: ['ponte/**', '.github/workflows/ponte.yml']
+  workflow_dispatch:
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+      - name: Publicar na Cloudflare
+        working-directory: ponte
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: npx --yes wrangler@3 deploy
