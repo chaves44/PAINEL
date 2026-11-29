@@ -1,0 +1,20 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'br.com.painel'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'br.com.painel'
+        minSdk 26
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+    }
+    signingConfigs {
+        fixa { storeFile file('painel.jks'); storePassword 'painel123'; keyAlias 'painel'; keyPassword 'painel123' }
+    }
+    buildTypes {
+        debug { signingConfig signingConfigs.fixa }
+        release { signingConfig signingConfigs.fixa; minifyEnabled false }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
