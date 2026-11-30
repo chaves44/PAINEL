@@ -23,8 +23,8 @@ function mostrar(t) {
 
 // ---------- graficos ----------
 function tela(c) {   // ajusta o canvas a densidade da tela; devolve contexto e tamanho em px de CSS
-  const r = window.devicePixelRatio || 1, w = c.clientWidth, h = +c.getAttribute("height");
-  c.width = w * r; c.height = h * r; c.style.height = h + "px";
+  const r = window.devicePixelRatio || 1, w = c.clientWidth, h = Math.max(80, c.clientHeight || +c.getAttribute("height") || 150);
+  c.width = w * r; c.height = h * r;
   const g = c.getContext("2d"); g.setTransform(r, 0, 0, r, 0, 0); g.font = "600 12px system-ui"; return { g, w, h };
 }
 function escala(mx) { const p = [1, 2, 2.5, 5, 10]; const e = Math.pow(10, Math.floor(Math.log10(Math.max(mx, 0.1)))); for (const k of p) if (k * e * 4 >= mx) return { passo: k * e, topo: k * e * 4 }; return { passo: 10 * e, topo: 40 * e }; }
@@ -70,9 +70,9 @@ async function atualizarCasa() {
   try { D.casa = await Casa.tudo(); } catch (e) { log("[ponte]", e.message); }
   desenharCasa(); if (pilha.at(-1) === "caixas") desenharCaixas(); if (pilha.at(-1) === "consumo") desenharConsumo();
 }
-function desenharTanque(p, cor) {
+function desenharTanque(p, cor, t = 1) {
   const h = Math.round(p / 100 * 54);
-  return `<svg width="54" height="64" viewBox="0 0 54 64"><rect x="4" y="4" width="46" height="58" rx="8" fill="#0b1118" stroke="#3a4a5a" stroke-width="2"/><rect x="6" y="${60 - h}" width="42" height="${h}" rx="6" fill="${cor}"/></svg>`;
+  return `<svg width="${54 * t}" height="${64 * t}" viewBox="0 0 54 64"><rect x="4" y="4" width="46" height="58" rx="8" fill="#0b1118" stroke="#3a4a5a" stroke-width="2"/><rect x="6" y="${60 - h}" width="42" height="${h}" rx="6" fill="${cor}"/></svg>`;
 }
 
 // ---------- tela inicial ----------
@@ -100,7 +100,7 @@ function desenharCasa() {
     if (!Casa.chave()) return `<div class="fraco" style="font-size:13px">Caixa ${i + 1}: falta a chave da casa (Ajustes)</div>`;
     if (!x.ok) return `<div class="lin">${desenharTanque(0, "#2c3540")}<div><div class="rot">Caixa ${i + 1}</div><div class="fraco">sem leitura</div></div></div>`;
     const cor = x.nivel < 25 ? COR.verm : x.nivel < 50 ? COR.sol : COR.verde;
-    return `<div class="lin">${desenharTanque(x.nivel, "#3aa0ff")}<div><div class="rot">Caixa ${i + 1}</div><div class="num medio" style="color:${cor}">${nf(x.nivel)}<span class="uni">%</span></div><div class="num cinza" style="font-size:13px">${nf(x.nivel * 10)} L</div></div></div>`; }).join("");
+    return `<div class="lin">${desenharTanque(x.nivel, "#3aa0ff", 1.5)}<div><div class="rot">Caixa ${i + 1}</div><div class="num grande" style="color:${cor}">${nf(x.nivel)}<span class="uni">%</span></div><div class="num cinza" style="font-size:13px">${nf(x.nivel * 10)} L</div></div></div>`; }).join("");
   // robo
   const r = D.robo;
   $("roboResumo").innerHTML = !Xiaomi.logado() ? `<span class="fraco">entrar na conta Xiaomi (Ajustes)</span>` : !r ? `<span class="fraco">buscando...</span>` :
@@ -173,8 +173,8 @@ function desenharCaixas() {
   const nomes = ["Caixa 1 (Bakof)", "Caixa 2 (Dagua)"];
   $("caixasDet").innerHTML = [0, 1].map(i => { const x = caixa(i), c = calib(i);
     const st = !D.casa || !D.casa["caixa" + (i + 1)] ? "sem leitura ainda" : x.idade > 15 ? `última leitura há ${nf(x.idade)} min` : `medida ${nf(x.dist, 1)} cm · sinal ${neg(x.rssi)} dBm`;
-    return `<div class="cartao"><div class="ent"><span style="font-weight:700">${nomes[i]}</span><span class="num cinza" style="font-size:13px">${st}</span></div>
-     <div class="lin" style="margin:10px 0">${desenharTanque(x.ok ? x.nivel : 0, "#3aa0ff")}<div><div class="num grande">${x.ok ? nf(x.nivel) : "--"}<span class="uni">%</span></div><div class="num cinza">${x.ok ? nf(x.nivel * 10) + " L" : ""}</div></div></div>
+    return `<div class="cartao cresce meio"><div class="ent"><span style="font-weight:700">${nomes[i]}</span><span class="num cinza" style="font-size:13px">${st}</span></div>
+     <div class="lin" style="margin:10px 0">${desenharTanque(x.ok ? x.nivel : 0, "#3aa0ff", 1.4)}<div><div class="num grande">${x.ok ? nf(x.nivel) : "--"}<span class="uni">%</span></div><div class="num cinza">${x.ok ? nf(x.nivel * 10) + " L" : ""}</div></div></div>
      <div class="num fraco" style="font-size:12px;margin-bottom:8px">cheia ${nf(c.cheia, 1)} cm · vazia ${nf(c.vazia, 1)} cm${c.estimada ? " (estimada)" : ""}</div>
      <div class="grade2"><button class="botao" onclick="calibrar(${i},'cheia')">${calConf === i + "cheia" ? "Confirmar CHEIA" : "CHEIA"}</button><button class="botao" onclick="calibrar(${i},'vazia')">${calConf === i + "vazia" ? "Confirmar VAZIA" : "VAZIA"}</button></div></div>`; }).join("");
 }
@@ -299,7 +299,7 @@ function desenharConsumo() {
   $("pizzaLeg").innerHTML = fat.map((v, i) => `<div class="ent" style="margin:3px 0"><span class="lin"><span style="width:10px;height:10px;border-radius:3px;background:${cores[i]}"></span><b style="font-size:13px">${nomes[i]}</b></span><span class="num" style="font-size:12px"><span class="cinza">${nf(v)} kWh</span> <span style="color:${cores[i]}">${nf(v / soma * 100)} %</span></span></div>`).join("");
   $("casasLista").innerHTML = ct.casas.map((c, i) => { const m = parseInt(c.ultimoMes.slice(5)) - 1, a = parseInt(c.ultimoMes) % 100;
     const dif = c.anoAnt > 0 ? Math.round((c.kwh[11] / c.anoAnt - 1) * 100) : null;
-    return `<div class="cartao toque" onclick="CMP.dest=${i};ir('compara')"><div class="ent"><span class="lin"><span style="width:10px;height:10px;border-radius:3px;background:${CORES_CASAS[i]}"></span><b>${c.nome}</b><span class="fraco">${c.cidade}</span></span><span class="num verde" style="font-size:13px">${nf(c.saldo)} kWh de crédito</span></div>
+    return `<div class="cartao toque cresce meio" onclick="CMP.dest=${i};ir('compara')"><div class="ent"><span class="lin"><span style="width:10px;height:10px;border-radius:3px;background:${CORES_CASAS[i]}"></span><b>${c.nome}</b><span class="fraco">${c.cidade}</span></span><span class="num verde" style="font-size:13px">${nf(c.saldo)} kWh de crédito</span></div>
      <div class="num" style="margin-top:8px"><span class="medio">${nf(c.kwh[11])}</span><span class="uni">kWh</span> <span class="cinza" style="font-size:13px">${MESES[m]}/${a}</span> ${dif == null ? "" : `<span class="${dif > 0 ? "verm" : "verde"}" style="font-size:13px">${dif > 0 ? "▲" : "▼"} ${Math.abs(dif)} %</span>`}</div>
      <div class="num" style="margin-top:4px"><span class="${c.conta > 0.005 ? "lar" : "verde"}">R$ ${nf(c.conta, 2)}</span> <span class="cinza" style="font-size:13px">venc ${c.venc}</span></div></div>`; }).join("");
 }
@@ -343,6 +343,7 @@ async function entrarXiaomi() {
 }
 
 // ---------- ciclo ----------
+window.addEventListener("resize", () => mostrar(pilha.at(-1)));
 desenharCasa();
 atualizarClima(); atualizarCasa(); atualizarSolar(false); lerRobo();
 setInterval(() => { if (pilha.at(-1) === "casa") desenharCasa(); }, 15000);
