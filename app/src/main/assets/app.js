@@ -343,7 +343,12 @@ async function entrarXiaomi() {
 }
 
 // ---------- ciclo ----------
-window.addEventListener("resize", () => mostrar(pilha.at(-1)));
+// ao girar a tela, redesenha so os graficos; com o teclado aberto (campo em foco) nao mexe em nada
+window.addEventListener("resize", () => {
+  const t = pilha.at(-1), foco = document.activeElement && document.activeElement.tagName === "INPUT";
+  if (foco || t === "ajustes") return;
+  ({ solar: desenharSolar, hist: desenharHist, consumo: desenharConsumo, compara: desenharCompara })[t]?.();
+});
 desenharCasa();
 atualizarClima(); atualizarCasa(); atualizarSolar(false); lerRobo();
 setInterval(() => { if (pilha.at(-1) === "casa") desenharCasa(); }, 15000);
