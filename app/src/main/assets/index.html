@@ -160,6 +160,15 @@ canvas{width:100%;display:block}
  <div class="topo"><div class="voltar toque" onclick="voltar()">‹</div><div class="titulo">Consumo das casas</div></div>
  <div class="cartao toque" onclick="ir('compara')"><div class="rot">12 meses de conta e excedente</div><div class="lin" style="gap:14px;margin-top:8px"><canvas id="pizza" width="150" height="150" style="width:130px;flex:none"></canvas><div id="pizzaLeg" style="flex:1"></div></div></div>
  <div id="casasLista" class="cresce" style="gap:8px"></div>
+ <div class="cartao toque ent" onclick="ir('pago')" style="flex:0 0 auto"><span><b>Quanto se paga por mês</b><span class="fraco" style="font-size:13px"> · em R$, com cada item da conta</span></span><span class="sol" style="font-weight:700">›</span></div>
+</section>
+
+<!-- PAGO MES A MES (R$) -->
+<section class="tela" id="t-pago">
+ <div class="topo"><div class="voltar toque" onclick="voltar()">‹</div><div class="titulo">Pago por mês</div><span class="rot" style="text-transform:none">contas Enel</span></div>
+ <div class="grade3" id="pgLeg"></div>
+ <div class="cartao cresce" style="flex:1.1"><canvas id="pgCanvas" class="cresce"></canvas></div>
+ <div class="cartao" id="pgMes" style="flex:0 0 auto"></div>
 </section>
 
 <!-- MES A MES -->

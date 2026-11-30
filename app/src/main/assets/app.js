@@ -20,7 +20,7 @@ window.voltar = () => { if (pilha.length <= 1) return false; pilha.pop(); mostra
 function mostrar(t) {
   document.querySelectorAll(".tela").forEach(s => s.classList.toggle("ativa", s.id === "t-" + t));
   window.scrollTo(0, 0);
-  ({ casa: desenharCasa, robo: abrirRobo, limpeza: desenharLimpeza, agenda: () => { desenharAgenda(); atualizarCasa().then(() => pilha.at(-1) === "agenda" && desenharAgenda()); }, editor: desenharEditor, caixas: desenharCaixas, solar: abrirSolar, hist: () => abrirHist(), consumo: desenharConsumo, compara: desenharCompara, ajustes: desenharAjustes })[t]?.();
+  ({ casa: desenharCasa, robo: abrirRobo, limpeza: desenharLimpeza, agenda: () => { desenharAgenda(); atualizarCasa().then(() => pilha.at(-1) === "agenda" && desenharAgenda()); }, editor: desenharEditor, caixas: desenharCaixas, solar: abrirSolar, hist: () => abrirHist(), consumo: desenharConsumo, compara: desenharCompara, pago: desenharPago, ajustes: desenharAjustes })[t]?.();
 }
 
 // ---------- graficos ----------
@@ -479,6 +479,47 @@ function desenharCompara() {
   const am = fim - 11 + CMP.mes; const vs = ct.casas.map(c => kwhMes(c, am)); const soma = vs.reduce((a, v) => a + (v || 0), 0);
   $("compMes").innerHTML = `<div class="ent"><b>${MESES[am % 12]}/${String(Math.floor(am / 12) % 100)}</b><span class="num cinza" style="font-size:13px">total ${nf(soma)} kWh</span></div><div class="grade3" style="margin-top:8px">` +
     ct.casas.map((c, i) => `<div><div class="lin"><span style="width:8px;height:8px;border-radius:50%;background:${CORES_CASAS[i]}"></span><span class="rot">${c.nome}</span></div>${vs[i] == null ? `<div class="fraco">sem conta</div>` : `<div class="num" style="font-size:18px">${nf(vs[i])}<span class="uni">kWh</span></div><div class="num" style="font-size:12px;color:${CORES_CASAS[i]}">${nf(vs[i] / soma * 100)} % do total</div>`}</div>`).join("") + `</div>`;
+}
+
+const PAGOS = {"CASA":{"2025-11":{"t":78.29,"atraso":2.68,"iluminacao":18.06,"energia":206.33,"creditos":-148.78},"2025-12":{"t":80.29,"iluminacao":16.99,"energia":226.88,"creditos":-163.58},"2026-01":{"t":108.21,"enelx":21.1,"iluminacao":16.21,"energia":215.96,"creditos":-145.06},"2026-02":{"t":105.65,"enelx":21.1,"iluminacao":16.21,"energia":208.18,"creditos":-139.84},"2026-03":{"t":90.04,"enelx":21.1,"iluminacao":11.56,"energia":174.72,"creditos":-117.34},"2026-04":{"t":110.49,"enelx":21.1,"iluminacao":16.21,"energia":222.89,"creditos":-149.71},"2026-05":{"t":111.45,"enelx":21.1,"iluminacao":17.9,"energia":231.73,"creditos":-159.28},"2026-06":{"t":101.81,"enelx":21.1,"iluminacao":17.9,"energia":201.13,"creditos":-138.32},"2026-07":{"t":111.66,"enelx":21.1,"iluminacao":17.9,"energia":232.66,"creditos":-160.0},"2026-08":{"t":95.26,"enelx":22.0,"acertos":-14.54,"iluminacao":17.9,"energia":223.9,"creditos":-154.0,"ac":[["Bônus de Itaipu (desconto do governo)",-14.54]]},"2026-09":{"t":109.72,"enelx":22.0,"iluminacao":16.8,"energia":222.96,"creditos":-152.04},"2026-10":{"t":104.51,"enelx":22.0,"iluminacao":16.02,"energia":199.25,"creditos":-132.76},"2026-11":{"t":131.61,"enelx":22.0,"iluminacao":31.22,"energia":235.18,"creditos":-156.79}},"SITIO":{"2025-11":{"t":0.0,"acertos":-156.18,"iluminacao":31.33,"bandeira":3.14,"energia":307.62,"creditos":-185.91,"ac":[["Sobra desse desconto, guardada para as próximas contas",888.07],["Multa que a Enel pagou por atrasar o orçamento da ligação",-1044.25]]},"2025-12":{"t":0.0,"acertos":-167.97,"iluminacao":36.84,"bandeira":2.07,"energia":366.44,"creditos":-237.38,"ac":[["Sobra desse desconto, guardada para as próximas contas",623.2],["Multa que a Enel pagou por atrasar o orçamento da ligação",-791.17]]},"2026-01":{"t":0.0,"acertos":-148.61,"iluminacao":30.46,"bandeira":0.5,"energia":308.15,"creditos":-190.5,"ac":[["Sobra desse desconto, guardada para as próximas contas",350.87],["Multa que a Enel pagou por atrasar o orçamento da ligação",-499.48]]},"2026-02":{"t":0.0,"acertos":-134.19,"iluminacao":21.09,"energia":261.42,"creditos":-148.32,"ac":[["Sobra desse desconto, guardada para as próximas contas",138.39],["Compensação por falta de luz acima do limite",-14.3],["Multa que a Enel pagou por atrasar o orçamento da ligação",-258.28]]},"2026-03":{"t":0.0,"acertos":-148.8,"iluminacao":30.46,"energia":310.54,"creditos":-192.2,"ac":[["Sobra desse desconto, guardada para as próximas contas",126.9],["Multa que a Enel pagou por atrasar o orçamento da ligação",-66.3],["Uso da sobra guardada de contas anteriores",-209.4]]},"2026-04":{"t":0.0,"acertos":-123.07,"iluminacao":17.57,"energia":203.19,"creditos":-97.69,"ac":[["Sobra desse desconto, guardada para as próximas contas",73.68],["Compensação por falta de luz acima do limite",-39.55],["Uso da sobra guardada de contas anteriores",-157.2]]},"2026-05":{"t":0.0,"acertos":-152.73,"iluminacao":31.05,"bandeira":0.26,"energia":307.2,"creditos":-185.78,"ac":[["Sobra desse desconto, guardada para as próximas contas",179.05],["Uso da sobra guardada de contas anteriores",-331.78]]},"2026-06":{"t":0.0,"acertos":-133.09,"iluminacao":19.41,"bandeira":1.61,"energia":217.82,"creditos":-105.75,"ac":[["Sobra desse desconto, guardada para as próximas contas",45.96],["Uso da sobra guardada de contas anteriores",-179.05]]},"2026-08":{"t":146.95,"acertos":-9.72,"iluminacao":31.05,"bandeira":1.0,"energia":311.89,"creditos":-187.27,"ac":[["Bônus de Itaipu (desconto do governo)",-9.72]]},"2026-09":{"t":142.88,"iluminacao":24.29,"bandeira":1.06,"energia":277.13,"creditos":-159.6},"2026-10":{"t":156.84,"iluminacao":34.74,"bandeira":0.37,"energia":327.49,"creditos":-205.76},"2026-11":{"t":140.05,"iluminacao":27.79,"energia":274.84,"creditos":-162.58}},"SOLANGE":{"2025-11":{"t":59.03,"acertos":-88.38,"iluminacao":23.93,"bandeira":6.18,"energia":166.56,"creditos":-49.26,"ac":[["Uso da sobra guardada de contas anteriores",-49.45],["Devolução de um pagamento feito em dobro",-38.93]]},"2025-12":{"t":160.15,"iluminacao":22.52,"bandeira":4.14,"energia":155.68,"creditos":-22.19},"2026-01":{"t":78.89,"iluminacao":21.48,"energia":174.98,"creditos":-117.57},"2026-02":{"t":78.02,"iluminacao":21.48,"energia":172.06,"creditos":-115.52},"2026-03":{"t":75.43,"iluminacao":21.48,"energia":164.27,"creditos":-110.32},"2026-04":{"t":74.44,"iluminacao":22.68,"energia":165.08,"creditos":-113.32},"2026-05":{"t":78.5,"iluminacao":23.72,"energia":175.47,"creditos":-120.69},"2026-06":{"t":77.6,"iluminacao":23.72,"energia":172.67,"creditos":-118.79},"2026-07":{"t":78.21,"iluminacao":23.72,"energia":174.48,"creditos":-119.99},"2026-08":{"t":74.91,"acertos":-11.2,"iluminacao":23.72,"energia":199.9,"creditos":-137.51,"ac":[["Bônus de Itaipu (desconto do governo)",-11.2]]},"2026-09":{"t":82.79,"iluminacao":22.26,"energia":181.46,"creditos":-120.93},"2026-10":{"t":143.07,"iluminacao":50.17,"energia":278.58,"creditos":-185.68},"2026-11":{"t":44.27,"iluminacao":11.58,"energia":73.85,"creditos":-41.16}}};
+// o que cada parte da conta quer dizer (linguagem simples)
+const PG_CAT = [
+  ["energia", "Energia consumida", "O que a casa gastou da rede no mês (kWh vezes a tarifa)."],
+  ["creditos", "Desconto dos créditos solares", "Energia das placas do SÍTIO abatendo a conta. Não abate tudo: a parte do fio (Fio B) e o ICMS continuam sendo cobrados."],
+  ["bandeira", "Bandeira tarifária", "Taxa extra quando a energia no país está cara (amarela ou vermelha), já descontados os créditos."],
+  ["iluminacao", "Iluminação pública", "Taxa da prefeitura cobrada junto com a conta de luz."],
+  ["enelx", "Enel X Resolve", "Assinatura de serviço de reparos. É opcional: dá para cancelar no 0800 600 0560."],
+  ["atraso", "Multa e juros", "Cobrança por pagar a conta depois do vencimento."],
+  ["acertos", "Acertos da Enel", "Descontos e devoluções da própria Enel."],
+];
+const PG = { mes: 11, casa: 0, aberto: null };
+const PG_CASAS = ["CASA", "SITIO", "SOLANGE"], PG_NOMES = ["CASA", "SÍTIO", "SOLANGE"];
+function pgMeses() { const ks = new Set(); PG_CASAS.forEach(c => Object.keys(PAGOS[c] || {}).forEach(k => ks.add(k))); return [...ks].sort().slice(-12); }
+function desenharPago() {
+  const ms = pgMeses(); if (PG.mes >= ms.length) PG.mes = ms.length - 1;
+  $("pgLeg").innerHTML = PG_CASAS.map((c, i) => `<span class="pill toque" style="justify-content:center;${PG.casa === i ? "outline:2px solid " + CORES_CASAS[i] : ""}" onclick="PG.casa=${i};PG.aberto=null;desenharPago()"><span style="width:10px;height:10px;border-radius:50%;background:${CORES_CASAS[i]}"></span>${PG_NOMES[i]}</span>`).join("");
+  const cv = $("pgCanvas"); const { g, w, h } = tela(cv); const x0 = 44, x1 = w - 4, yb = h - 34, HH = h - 60;
+  let mx = 1; ms.forEach(m => PG_CASAS.forEach(c => { const v = PAGOS[c][m]; if (v && v.t > mx) mx = v.t; }));
+  const esc = escala(mx); const cw = (x1 - x0) / ms.length, bw = Math.max(3, (cw - 6) / 3);
+  g.fillStyle = COR.cartao2; g.fillRect(x0 + PG.mes * cw, yb - HH - 4, cw, HH + 4); eixoY(g, x0, x1, yb, HH, esc, "R$");
+  ms.forEach((m, k) => { const xb = x0 + k * cw + (cw - bw * 3) / 2;
+    PG_CASAS.forEach((c, i) => { const v = PAGOS[c][m]; if (!v) return; const hh = Math.max(v.t > 0 ? 2 : 1, v.t / esc.topo * HH); g.globalAlpha = PG.casa === i ? 1 : 0.35; g.fillStyle = CORES_CASAS[i]; g.fillRect(xb + i * bw, yb - hh, bw - 1, hh); g.globalAlpha = 1; });
+    const [a, mm] = m.split("-").map(Number); g.fillStyle = k === PG.mes ? COR.texto : COR.fraco; g.textAlign = "center"; g.textBaseline = "top"; g.fillText(MESES[mm - 1], x0 + k * cw + cw / 2, yb + 5);
+    if (mm === 1 || k === 0) g.fillText(String(a % 100), x0 + k * cw + cw / 2, yb + 19); });
+  cv.onclick = ev => { const r = cv.getBoundingClientRect(); const k = Math.floor((ev.clientX - r.left - x0) / cw); if (k >= 0 && k < ms.length) { PG.mes = k; PG.aberto = null; desenharPago(); } };
+  // detalhe do mes escolhido, da casa escolhida
+  const m = ms[PG.mes], [a, mm] = m.split("-").map(Number), c = PG_CASAS[PG.casa], v = PAGOS[c][m];
+  const tot3 = PG_CASAS.reduce((s, cc) => s + ((PAGOS[cc][m] || {}).t || 0), 0);
+  let html = `<div class="ent"><b>${PG_NOMES[PG.casa]} · conta de ${MESES[mm - 1]}/${a % 100}</b><span class="num cinza" style="font-size:13px">3 casas: R$ ${nf(tot3, 2)}</span></div>`;
+  if (!v) html += `<div class="fraco" style="margin-top:8px">A Enel não entregou essa conta no site.</div>`;
+  else {
+    html += `<div class="num" style="font-size:30px;margin:4px 0 6px;color:${CORES_CASAS[PG.casa]}">R$ ${nf(v.t, 2)}</div>`;
+    PG_CAT.forEach(([k, nome, exp]) => { if (v[k] == null) return; const val = v[k], ab = PG.aberto === k;
+      html += `<div class="toque" style="border-top:1px solid var(--linha);padding:6px 0" onclick="PG.aberto=PG.aberto==='${k}'?null:'${k}';desenharPago()">
+        <div class="ent"><span style="font-size:14px">${nome} <span class="fraco">${ab ? "▴" : "▾"}</span></span><span class="num ${val < 0 ? "verde" : ""}" style="font-size:15px">${val < 0 ? "−" : ""}R$ ${nf(Math.abs(val), 2)}</span></div>
+        ${ab ? `<div class="dica" style="margin-top:3px">${exp}${k === "acertos" && v.ac ? "<br>" + v.ac.map(([d, x]) => `${d}: ${x < 0 ? "−" : ""}R$ ${nf(Math.abs(x), 2)}`).join("<br>") : ""}</div>` : ""}</div>`; });
+  }
+  $("pgMes").innerHTML = html;
 }
 
 // ---------- ajustes ----------
