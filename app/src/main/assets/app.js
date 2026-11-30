@@ -8,7 +8,11 @@ const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "o
 const DIAS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 const COR = { texto: "#f2f4f6", fraco: "#7d8894", cinza: "#aab4bf", linha: "#2c3540", sol: "#ffc83d", verde: "#2fd16b", azul: "#3aa0ff", lar: "#ff9f1a", roxo: "#c792ea", cartao2: "#212932" };
 const CORES_CASAS = [COR.azul, COR.sol, COR.roxo];
-const SOL_KWP = 15 * 0.55, SOL_MAX_KW = 8, TARIFA = 0.95;
+const SOL_KWP = 15 * 0.55, SOL_MAX_KW = 8;
+const VALOR_GERADO = 0.70;   // R$ por kWh gerado: parte e gasta na hora e a maior parte vira credito (igual ao painel)
+const NUVEM_DESDE = "2026-11-29";   // a nuvem do SmartClient so tem dados a partir deste dia
+// energia que o SITIO jogou na rede (contas da Enel, HFP INJ), no mes do periodo; usada antes da nuvem existir
+const CONTA_SITIO = { "2025-10": 929, "2025-11": 642, "2025-12": 872, "2026-01": 626, "2026-02": 837, "2026-03": 597, "2026-04": 810, "2026-05": 597, "2026-06": 791, "2026-07": 648, "2026-08": 783, "2026-09": 1150, "2026-10": 774 };
 const D = { clima: null, solSol: null, sol: null, curvaHoje: null, curvaOntem: null, casa: null, robo: null };
 
 // ---------- navegacao ----------
@@ -27,10 +31,14 @@ function tela(c) {   // ajusta o canvas a densidade da tela; devolve contexto e 
   c.width = w * r; c.height = h * r;
   const g = c.getContext("2d"); g.setTransform(r, 0, 0, r, 0, 0); g.font = "600 12px system-ui"; return { g, w, h };
 }
-function escala(mx) { const p = [1, 2, 2.5, 5, 10]; const e = Math.pow(10, Math.floor(Math.log10(Math.max(mx, 0.1)))); for (const k of p) if (k * e * 4 >= mx) return { passo: k * e, topo: k * e * 4 }; return { passo: 10 * e, topo: 40 * e }; }
+function escala(mx) {   // passo redondo com no maximo ~4 divisoes, topo logo acima do maior valor (igual ao painel)
+  mx = Math.max(mx, 0.1);
+  for (let k = Math.floor(Math.log10(mx)) - 2; k < 9; k++) for (const q of [1, 2, 2.5, 5]) { const p = q * 10 ** k; if (mx / p <= 4.2) return { passo: p, topo: Math.ceil(mx / p - 1e-9) * p }; }
+  return { passo: mx, topo: mx };
+}
 function eixoY(g, x0, x1, yb, h, esc, uni) {
   g.strokeStyle = COR.linha; g.fillStyle = COR.fraco; g.lineWidth = 1; g.setLineDash([3, 4]); g.textAlign = "right"; g.textBaseline = "middle";
-  for (let v = 0; v <= esc.topo + 1e-9; v += esc.passo) { const y = yb - v / esc.topo * h; g.beginPath(); g.moveTo(x0, y); g.lineTo(x1, y); g.stroke(); g.fillText(nf(v, esc.passo < 1 ? 1 : 0), x0 - 6, y); }
+  for (let v = 0; v <= esc.topo + 1e-9; v += esc.passo) { const y = yb - v / esc.topo * h; g.beginPath(); g.moveTo(x0, y); g.lineTo(x1, y); g.stroke(); g.fillText(nf(v, esc.passo >= 1 ? 0 : Math.abs(esc.passo * 10 - Math.round(esc.passo * 10)) > 1e-6 ? 2 : 1), x0 - 6, y); }
   g.setLineDash([]); g.textAlign = "left"; g.textBaseline = "bottom"; g.fillText(uni, 0, yb - h - 6);
 }
 
@@ -191,8 +199,12 @@ async function calibrar(i, tipo) {
 const hojeIso = (d = 0, anos = 0) => { const t = new Date(Date.now() + d * 86400000); return (t.getFullYear() - anos) + "-" + String(t.getMonth() + 1).padStart(2, "0") + "-" + String(t.getDate()).padStart(2, "0"); };
 async function atualizarSolar(curvas) {
   if (!Solar.logado()) return;
-  try { D.sol = await Solar.agora(); D.solErro = null; } catch (e) { log("[solar]", e.message); D.solErro = e.message; }
-  if (curvas) { try { D.curvaHoje = await Solar.curva(hojeIso()); if (!D.curvaOntem) D.curvaOntem = await Solar.curva(hojeIso(-1)); } catch (e) {} }
+  try { D.sol = await Solar.agora(); D.solErro = null;
+    // o inversor desliga a noite: o ultimo dado (de ontem) traz o "hoje" de ontem; depois da meia noite vira 0
+    const q = D.sol.quando || "", hj = hojeIso();
+    if (q && q.slice(0, 10) !== hj) { D.sol.hoje = 0; D.sol.potKW = 0; }
+    if (q && q.slice(0, 7) !== hj.slice(0, 7)) D.sol.mes = 0; } catch (e) { log("[solar]", e.message); D.solErro = e.message; }
+  if (curvas) { try { D.curvaHoje = await Solar.curva(hojeIso()); if (D.diaOntem !== hojeIso(-1)) { D.curvaOntem = await Solar.curva(hojeIso(-1)); D.diaOntem = hojeIso(-1); } } catch (e) {} }
   desenharCasa(); if (pilha.at(-1) === "solar") desenharSolar();
 }
 function abrirSolar() { desenharSolar(); atualizarSolar(true); }
@@ -200,7 +212,8 @@ function desenharSolar() {
   const s = D.sol || {};
   $("solAviso").innerHTML = !Solar.logado() ? `<div class="aviso">Entre com o login do SmartClient em Ajustes.</div>` : D.solErro ? `<div class="aviso erro">${D.solErro}</div>` : "";
   let atras = null; if (s.quando) atras = Math.round((Date.now() - new Date(s.quando.replace(" ", "T") + "-03:00")) / 60000);
-  $("solStatus").innerHTML = atras == null ? "" : `<span style="color:${atras > 20 ? COR.lar : COR.verde}">●</span> há ${atras} min${s.temp != null ? " · " + nf(s.temp) + " °C" : ""}`;
+  const hr = new Date().getHours(), noite = hr >= 18 || hr < 5;
+  $("solStatus").innerHTML = atras == null ? "" : noite ? `<span class="fraco">● noite</span>` : `<span style="color:${atras > 20 ? COR.lar : COR.verde}">●</span> há ${atras} min${s.temp != null ? " · " + nf(s.temp) + " °C" : ""}`;
   // medidor
   const { g, w } = tela($("gauge")); const cx = w / 2, cy = 78, r = 54, p = Math.min(1, (s.potKW || 0) / SOL_MAX_KW);
   g.lineWidth = 14; g.lineCap = "round"; g.strokeStyle = COR.linha; g.beginPath(); g.arc(cx, cy, r, Math.PI, 2 * Math.PI); g.stroke();
@@ -210,10 +223,12 @@ function desenharSolar() {
   $("solHoje").innerHTML = nf(s.hoje, 1) + `<span class="uni">kWh</span>`;
   // ontem ate a mesma hora
   const k = Math.floor((new Date().getHours() * 60 + new Date().getMinutes()) / 5);
-  if (D.curvaOntem) { const o = D.curvaOntem.slice(0, k + 1).reduce((a, v) => a + (v || 0) / 12, 0); const dif = o > 0.5 ? Math.round((s.hoje / o - 1) * 100) : null;
+  $("solOntem").innerHTML = "";
+  if (D.curvaOntem && hojeIso(-1) > NUVEM_DESDE) { const o = D.curvaOntem.slice(0, k + 1).reduce((a, v) => a + (v || 0) / 12, 0); const dif = o > 0.5 ? Math.round((s.hoje / o - 1) * 100) : null;
     $("solOntem").innerHTML = `<span class="cinza">ontem ${nf(o, 1)} kWh</span> ${dif == null ? "" : `<span class="${dif >= 0 ? "verde" : "verm"}">${dif >= 0 ? "▲" : "▼"} ${Math.abs(dif)} %</span>`}`; }
-  $("solReais").textContent = s.hoje != null ? "≈ R$ " + nf(s.hoje * TARIFA, 2) + " na conta" : "";
+  $("solReais").textContent = s.hoje != null ? "≈ R$ " + nf(s.hoje * VALOR_GERADO) + " de economia" : "";
   $("solMes").innerHTML = nf(s.mes) + `<span class="uni">kWh</span>`;
+  $("solMesTxt").textContent = hojeIso().slice(0, 7) === NUVEM_DESDE.slice(0, 7) ? "desde " + parseInt(NUVEM_DESDE.slice(8)) + " ›" : "histórico ›";
   const rad = D.solSol && D.solSol.daily.shortwave_radiation_sum[1], nuv = D.solSol && D.solSol.daily.cloud_cover_mean[1];
   $("solAmanha").innerHTML = rad ? "≈ " + nf(rad / 3.6 * SOL_KWP * 0.8) + `<span class="uni">kWh</span>` : "--";
   $("solAmanhaTxt").textContent = nuv == null ? "" : nuv < 30 ? "sol forte" : nuv < 70 ? "sol com nuvens" : "nublado";
@@ -247,7 +262,9 @@ async function carregarHist() {
   $("histSub").textContent = "buscando na nuvem..."; $("histTot").textContent = ""; tela($("histCanvas"));
   try {
     if (H.nivel === "mes") { const t = new Date(), A = t.getFullYear(); const a1 = await Solar.meses(A), a0 = await Solar.meses(A - 1);
-      H.dados = []; for (let j = 0; j < 12; j++) { let m = t.getMonth() - 11 + j, a = A; if (m < 0) { m += 12; a--; } H.dados.push({ rot: MESES[m], ano: a, mes: m + 1, v: (a === A ? a1 : a0)[m] }); } }
+      H.dados = []; for (let j = 0; j < 12; j++) { let m = t.getMonth() - 11 + j, a = A; if (m < 0) { m += 12; a--; } const k = a + "-" + String(m + 1).padStart(2, "0"); let v = k < NUVEM_DESDE.slice(0, 7) ? null : (a === A ? a1 : a0)[m], conta = false;
+        if (!(v > 0) && CONTA_SITIO[k]) { v = CONTA_SITIO[k]; conta = true; }
+        H.dados.push({ rot: MESES[m], ano: a, mes: m + 1, v, conta }); } }
     else if (H.nivel === "dia") { const d = await Solar.dias(H.ano, H.mes); const n = new Date(H.ano, H.mes, 0).getDate(); H.dados = d.slice(0, n).map((v, i) => ({ rot: String(i + 1), dia: i + 1, v })); }
     else { const iso = H.ano + "-" + String(H.mes).padStart(2, "0") + "-" + String(H.dia).padStart(2, "0"); H.dados = await Solar.curva(iso);
       H.ant = H.vsAno ? await Solar.curva((H.ano - 1) + iso.slice(4)) : null; }
@@ -260,18 +277,21 @@ function desenharHist() {
     desenharCurva(c, H.dados, H.ant, "kW", COR.sol);
     const tot = H.dados.reduce((a, v) => a + (v || 0) / 12, 0), totA = H.ant ? H.ant.reduce((a, v) => a + (v || 0) / 12, 0) : null;
     $("histSub").textContent = "curva a cada 5 min"; $("histTot").textContent = nf(tot, 1) + " kWh";
-    $("histExtra").innerHTML = `<button class="botao" onclick="H.vsAno=!H.vsAno;carregarHist()">${H.vsAno ? "Esconder" : "Comparar com"} ${H.ano - 1}</button>` +
+    const iso = H.ano + "-" + String(H.mes).padStart(2, "0") + "-" + String(H.dia).padStart(2, "0");
+    $("histExtra").innerHTML = (iso === NUVEM_DESDE ? `<div class="dica">A nuvem começou a gravar neste dia: curva incompleta.</div>` : "") +
+      ((H.ano - 1) + iso.slice(4) < NUVEM_DESDE ? "" : `<button class="botao" onclick="H.vsAno=!H.vsAno;carregarHist()">${H.vsAno ? "Esconder" : "Comparar com"} ${H.ano - 1}</button>`) +
       (H.vsAno ? `<div class="cartao" style="margin-top:10px">${totA > 0 ? `mesmo dia de ${H.ano - 1}: <b class="num">${nf(totA, 1)} kWh</b>` : `sem dado de ${H.ano - 1} na nuvem`}</div>` : "");
     $("histDica").textContent = ""; return;
   }
   const { g, w, h } = tela(c); const x0 = 40, x1 = w - 4, yb = h - 24, HH = h - 50;
   const vs = H.dados.map(d => d.v || 0); const esc = escala(Math.max(...vs, 1)); eixoY(g, x0, x1, yb, HH, esc, "kWh");
   const bw = (x1 - x0) / H.dados.length;
-  H.dados.forEach((d, i) => { const hh = (d.v || 0) / esc.topo * HH; g.fillStyle = d.v == null ? COR.linha : COR.sol; g.fillRect(x0 + i * bw + 2, yb - hh, Math.max(2, bw - 4), Math.max(hh, 2));
+  H.dados.forEach((d, i) => { const hh = (d.v || 0) / esc.topo * HH; g.fillStyle = d.v == null ? COR.linha : d.conta ? COR.lar : COR.sol; g.fillRect(x0 + i * bw + 2, yb - hh, Math.max(2, bw - 4), Math.max(hh, 2));
     if (H.nivel === "mes" || (i + 1) % 5 === 0 || i === 0) { g.fillStyle = COR.fraco; g.textAlign = "center"; g.textBaseline = "top"; g.fillText(d.rot, x0 + i * bw + bw / 2, yb + 6); } });
   const tot = vs.reduce((a, b) => a + b, 0); $("histTot").textContent = nf(tot) + " kWh";
-  $("histSub").textContent = H.nivel === "mes" ? "últimos 12 meses" : "média " + nf(tot / Math.max(1, vs.filter(v => v > 0).length), 1) + " kWh por dia";
-  $("histExtra").innerHTML = ""; $("histDica").textContent = H.nivel === "mes" ? "Toque num mês para ver os dias." : "Toque num dia para ver as horas.";
+  const com = vs.filter(v => v > 0).length;
+  $("histSub").textContent = H.nivel === "mes" ? "12 meses injetados" : "média " + nf(tot / Math.max(1, com), 1) + " kWh por dia" + (com < 5 ? " em " + com + (com === 1 ? " dia" : " dias") : "");
+  $("histExtra").innerHTML = ""; $("histDica").textContent = H.nivel === "mes" ? "Laranja: injetado na rede (conta da Enel). Amarelo: nuvem. Toque num mês para ver os dias." : com ? "Toque num dia para ver as horas." : "Sem dados diários: os meses das contas da Enel só têm o total. A nuvem guarda os dias desde " + NUVEM_DESDE.split("-").reverse().join("/") + ".";
   c.onclick = ev => { const r = c.getBoundingClientRect(); const i = Math.floor((ev.clientX - r.left - x0) / bw); const d = H.dados[i]; if (!d) return;
     if (H.nivel === "mes") Object.assign(H, { nivel: "dia", ano: d.ano, mes: d.mes }); else Object.assign(H, { nivel: "hora", dia: d.dia, vsAno: false });
     pilhaHist.push(1); carregarHist(); };
@@ -286,6 +306,10 @@ window.voltar = () => {
 // ---------- consumo e mes a mes ----------
 const amCasa = c => parseInt(c.ultimoMes) * 12 + parseInt(c.ultimoMes.slice(5)) - 1;
 function kwhMes(c, am) { const k = 11 - (amCasa(c) - am); return k < 0 || k > 11 ? null : c.kwh[k]; }
+function vencido(c) {   // o vencimento da ultima conta ja passou (a proxima ainda nao chegou)
+  const dv = parseInt(c.venc), mv = parseInt(c.venc.slice(3)), mc = parseInt(c.ultimoMes.slice(5)), ano = parseInt(c.ultimoMes) + (mv < mc ? 1 : 0);
+  return new Date() > new Date(ano, mv - 1, dv, 23, 59);
+}
 function desenharConsumo() {
   const ct = D.casa && D.casa.contas;
   if (!ct) { $("casasLista").innerHTML = `<div class="aviso">${Casa.chave() ? "As contas ainda não chegaram na ponte. O painel manda na próxima vez que ligar." : "Falta a chave da casa (Ajustes)."}</div>`; return; }
@@ -296,12 +320,12 @@ function desenharConsumo() {
   g.beginPath(); g.arc(75, 75, 36, 0, 2 * Math.PI); g.fillStyle = "#171c22"; g.fill();
   g.fillStyle = COR.texto; g.font = "700 17px ui-monospace,monospace"; g.textAlign = "center"; g.fillText(nf(soma / 1000, 1), 75, 76); g.font = "600 11px system-ui"; g.fillStyle = COR.cinza; g.fillText("MWh", 75, 92);
   const nomes = [...ct.casas.map(c => c.nome), "EXCEDENTE"];
-  $("pizzaLeg").innerHTML = fat.map((v, i) => `<div class="ent" style="margin:3px 0"><span class="lin"><span style="width:10px;height:10px;border-radius:3px;background:${cores[i]}"></span><b style="font-size:13px">${nomes[i]}</b></span><span class="num" style="font-size:12px"><span class="cinza">${nf(v)} kWh</span> <span style="color:${cores[i]}">${nf(v / soma * 100)} %</span></span></div>`).join("");
+  $("pizzaLeg").innerHTML = fat.map((v, i) => `<div class="ent" style="margin:3px 0"><span class="lin"><span style="width:10px;height:10px;border-radius:3px;background:${cores[i]}"></span><b style="font-size:12px">${nomes[i]}</b></span><span class="num" style="font-size:12px;white-space:nowrap"><span class="cinza">${nf(v)} kWh</span> <span style="color:${cores[i]}">${nf(v / soma * 100)} %</span></span></div>`).join("");
   $("casasLista").innerHTML = ct.casas.map((c, i) => { const m = parseInt(c.ultimoMes.slice(5)) - 1, a = parseInt(c.ultimoMes) % 100;
     const dif = c.anoAnt > 0 ? Math.round((c.kwh[11] / c.anoAnt - 1) * 100) : null;
     return `<div class="cartao toque cresce meio" onclick="CMP.dest=${i};ir('compara')"><div class="ent"><span class="lin"><span style="width:10px;height:10px;border-radius:3px;background:${CORES_CASAS[i]}"></span><b>${c.nome}</b><span class="fraco">${c.cidade}</span></span><span class="num verde" style="font-size:13px">${nf(c.saldo)} kWh de crédito</span></div>
      <div class="num" style="margin-top:8px"><span class="medio">${nf(c.kwh[11])}</span><span class="uni">kWh</span> <span class="cinza" style="font-size:13px">${MESES[m]}/${a}</span> ${dif == null ? "" : `<span class="${dif > 0 ? "verm" : "verde"}" style="font-size:13px">${dif > 0 ? "▲" : "▼"} ${Math.abs(dif)} %</span>`}</div>
-     <div class="num" style="margin-top:4px"><span class="${c.conta > 0.005 ? "lar" : "verde"}">R$ ${nf(c.conta, 2)}</span> <span class="cinza" style="font-size:13px">venc ${c.venc}</span></div></div>`; }).join("");
+     <div class="num" style="margin-top:4px"><span class="${c.conta > 0.005 ? "lar" : "verde"}">R$ ${nf(c.conta, 2)}</span> <span class="${vencido(c) ? "fraco" : "cinza"}" style="font-size:13px">${vencido(c) ? "venceu" : "venc"} ${c.venc}</span></div></div>`; }).join("");
 }
 const CMP = { dest: -1, mes: 11 };
 function desenharCompara() {
