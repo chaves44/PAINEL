@@ -83,7 +83,7 @@ canvas{width:100%;display:block}
  <div id="alertaChuva"></div>
  <div class="cartao toque cresce meio" onclick="ir('caixas')"><div class="grade2" id="caixasResumo"></div></div>
  <div class="grade2 cresce" style="display:grid">
-  <div class="cartao toque cresce meio" onclick="ir(D.robo && trabalhando(D.robo.estado) && comodoAtivo() ? 'limpeza' : 'robo')"><div class="rot">Robô</div><div id="roboResumo" style="margin-top:6px">...</div></div>
+  <div class="cartao toque cresce meio" onclick="ir(D.robo && trabalhando(D.robo.estado) && comodoAtivo() ? 'limpeza' : 'robo')"><div class="rot">Maradona</div><img src="img/maradona.png" alt="" style="width:100%;max-height:58%;object-fit:contain;margin:4px 0"><div id="roboResumo">...</div></div>
   <div class="cartao toque cresce meio" onclick="ir('solar')"><div class="rot">Solar hoje</div><div id="solarResumo" style="margin-top:6px">...</div></div>
  </div>
  <div class="cartao"><div class="grade3" id="previsao"></div></div>
@@ -92,7 +92,7 @@ canvas{width:100%;display:block}
 
 <!-- ROBO (igual a tela do painel: comodos, bateria e agenda) -->
 <section class="tela" id="t-robo">
- <div class="topo"><div class="voltar toque" onclick="voltar()">‹</div><div class="titulo">Maradona</div><span class="pill" id="roboEstado">...</span></div>
+ <div class="topo"><div class="voltar toque" onclick="voltar()">‹</div><div class="titulo lin" style="gap:8px"><img src="img/maradona.png" alt="" style="height:40px">Maradona</div><span class="pill" id="roboEstado">...</span></div>
  <div id="roboAviso"></div>
  <div class="rgrade cresce" id="comodos"></div>
 </section>
