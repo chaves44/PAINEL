@@ -66,7 +66,16 @@ const Casa = {
     const tentar = async a => { try { const j = await httpJson({ url: "http://" + a + "/info", timeout: 2500 }); if (j.chave && j.chave.length >= 24) { guardar("casaChave", j.chave); guardar("painelIp", a); return true; } } catch (e) {} return false; };
     if (ip && await tentar(ip)) return true;
     ip = await acharPainel();
-    return ip ? tentar(ip) : false;
+    if (ip && await tentar(ip)) return true;
+    // a procura pela rede falhou (o painel ocupado com a internet pode nao responder a tempo):
+    // tenta o endereco de sempre e depois pergunta a rede de casa inteira, 32 enderecos por vez
+    if (await tentar("192.168.0.12")) return true;
+    for (let i = 2; i < 255; i += 32) {
+      const lote = []; for (let j = i; j < Math.min(i + 32, 255); j++) lote.push("192.168.0." + j);
+      const r = await Promise.all(lote.map(a => tentar(a).then(ok => ok ? a : "")));
+      if (r.some(Boolean)) return true;
+    }
+    return false;
   },
 };
 

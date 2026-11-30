@@ -355,7 +355,7 @@ function desenharAjustes() {
     `<button class="botao pri" onclick="entrarXiaomi()">Entrar na conta Xiaomi</button><div id="xMsg" class="dica" style="margin-top:6px">Abre a tela de entrada da própria Xiaomi. Digite lá a senha e o código, se ela pedir. O app não vê a sua senha.</div>`;
   $("log").textContent = LOG.join("\n");
 }
-async function parear() { $("chaveEstado").textContent = "procurando o painel..."; const ok = await Casa.parear(); desenharAjustes(); if (!ok) $("chaveEstado").innerHTML = `<span class="lar">Painel não encontrado. O celular está no Wi Fi de casa?</span>`; else atualizarCasa(); }
+async function parear() { $("chaveEstado").textContent = "procurando o painel (pode levar 30 s)…"; const ok = await Casa.parear(); desenharAjustes(); if (!ok) $("chaveEstado").innerHTML = `<span class="lar">Painel não encontrado. O celular está no Wi Fi de casa?</span>`; else atualizarCasa(); }
 async function entrarSolar() {
   const u = $("sUsr").value.trim(), p = $("sPwd").value; if (!u || !p) return; $("sMsg").textContent = "entrando...";
   try { await Solar.definir(u, p); $("sPwd").value = ""; desenharAjustes(); atualizarSolar(true); } catch (e) { Solar.sair(); $("sMsg").textContent = e.message; }
