@@ -118,6 +118,56 @@ public class MainActivity extends Activity {
             } catch (Exception e) { return ""; }
         }
 
+        /**
+         * Login da Xiaomi na tela da propria Xiaomi, dentro do app: a pessoa digita a senha e o codigo
+         * de confirmacao la. Quando a Xiaomi manda para o endereco final (sts.api.io.mi.com), a janela
+         * fecha e o app recebe so os cookies da conta (o passToken), sem nunca ver a senha.
+         */
+        @JavascriptInterface
+        public void xiaomiLogin(final String id, final String deviceId) {
+            ui.post(() -> {
+                final android.webkit.CookieManager cm = android.webkit.CookieManager.getInstance();
+                cm.setAcceptCookie(true);
+                cm.setCookie("https://account.xiaomi.com", "deviceId=" + deviceId + "; domain=.xiaomi.com; path=/");
+                cm.setCookie("https://account.xiaomi.com", "sdkVersion=accountsdk-18.8.15; domain=.xiaomi.com; path=/");
+                final android.app.Dialog d = new android.app.Dialog(MainActivity.this, android.R.style.Theme_Black_NoTitleBar_Fullscreen);
+                android.widget.LinearLayout col = new android.widget.LinearLayout(MainActivity.this);
+                col.setOrientation(android.widget.LinearLayout.VERTICAL);
+                android.widget.Button fechar = new android.widget.Button(MainActivity.this);
+                fechar.setText("Cancelar");
+                final WebView w = new WebView(MainActivity.this);
+                w.getSettings().setJavaScriptEnabled(true);
+                w.getSettings().setDomStorageEnabled(true);
+                cm.setAcceptThirdPartyCookies(w, true);
+                final boolean[] feito = {false};
+                final Runnable terminar = () -> {
+                    if (feito[0]) return; feito[0] = true;
+                    cm.flush();
+                    JSONObject r = new JSONObject();
+                    try { r.put("cookies", String.valueOf(cm.getCookie("https://account.xiaomi.com"))); } catch (Exception ignored) { }
+                    d.dismiss(); responder(id, r);
+                };
+                w.setWebViewClient(new WebViewClient() {
+                    @Override public void onPageStarted(WebView v, String url, android.graphics.Bitmap f) {
+                        if (url != null && url.contains("sts.api.io.mi.com")) { v.stopLoading(); terminar.run(); }
+                    }
+                });
+                fechar.setOnClickListener(v -> {
+                    if (feito[0]) return; feito[0] = true;
+                    JSONObject r = new JSONObject();
+                    try { r.put("cancelado", true); } catch (Exception ignored) { }
+                    d.dismiss(); responder(id, r);
+                });
+                col.addView(fechar, new android.widget.LinearLayout.LayoutParams(-1, -2));
+                col.addView(w, new android.widget.LinearLayout.LayoutParams(-1, 0, 1f));
+                d.setContentView(col);
+                d.setOnCancelListener(x -> fechar.performClick());
+                d.show();
+                w.loadUrl("https://account.xiaomi.com/pass/serviceLogin?sid=xiaomiio&_locale=pt_BR&callback=" +
+                        android.net.Uri.encode("https://sts.api.io.mi.com/sts"));
+            });
+        }
+
         /** abre um link no navegador do celular (verificacao da Xiaomi) */
         @JavascriptInterface
         public void abrir(String url) {

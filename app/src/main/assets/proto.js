@@ -190,6 +190,24 @@ const Xiaomi = {
     await this.acharRobo();
     return { ok: true };
   },
+  // login na tela da propria Xiaomi dentro do app (senha e codigo de confirmacao digitados la)
+  async entrarWeb() {
+    const ua = this.ua(), dev = this.s.deviceId;
+    const r0 = await new Promise(ok => { const id = "x" + (++seq); pendentes[id] = ok; Android.xiaomiLogin(id, dev); });
+    if (r0.cancelado) throw new Error("login cancelado");
+    const ck = r0.cookies || "";
+    if (!/passToken=/.test(ck)) { log("[xiaomi] sem passToken; cookies:", ck.replace(/=([^;]{6})[^;]*/g, "=$1…")); throw new Error("a Xiaomi não liberou o acesso; tente de novo"); }
+    const r1 = await http({ url: "https://account.xiaomi.com/pass/serviceLogin?sid=xiaomiio&_json=true", headers: { "User-Agent": ua, Cookie: ck + "; sdkVersion=accountsdk-18.8.15; deviceId=" + dev } });
+    const j = JSON.parse(r1.body.replace("&&&START&&&", ""));
+    if (!j.ssecurity || !j.location) { log("[xiaomi] serviceLogin", j.code, j.desc || ""); throw new Error(j.desc || "a Xiaomi não devolveu o acesso"); }
+    const r3 = await http({ url: j.location, redirect: false, headers: { "User-Agent": ua } });
+    const tk = (r3.headers["set-cookie"] || "").match(/serviceToken=([^;]+)/);
+    if (!tk) throw new Error("a Xiaomi não devolveu o token");
+    Object.assign(this.s, { userId: String(j.userId || (ck.match(/userId=(\d+)/) || [])[1] || ""), ssecurity: j.ssecurity, serviceToken: tk[1] });
+    guardar("xiaomi", this.s); log("[xiaomi] entrou pela tela da Xiaomi");
+    await this.acharRobo();
+    return { ok: true };
+  },
   assinar(caminho, nonceAss, params) {
     const partes = ["POST", caminho]; for (const [k, v] of Object.entries(params)) partes.push(k + "=" + v); partes.push(nonceAss);
     return B64.enc(hashBytes("SHA-1", utf8(partes.join("&"))));

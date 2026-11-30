@@ -328,7 +328,7 @@ function desenharAjustes() {
   $("solLogin").innerHTML = Solar.logado() ? `<div class="ent"><span class="verde">● ${Solar.s.usr}</span><span class="azul toque" onclick="Solar.sair();desenharAjustes()">sair</span></div>` :
     `<input id="sUsr" placeholder="usuário do SmartClient" autocomplete="off"><input id="sPwd" type="password" placeholder="senha" style="margin-top:8px"><button class="botao pri" style="margin-top:8px" onclick="entrarSolar()">Entrar</button><div id="sMsg" class="dica" style="margin-top:6px">A senha não fica guardada: o app guarda só um código feito a partir dela.</div>`;
   $("xmLogin").innerHTML = Xiaomi.logado() ? `<div class="ent"><span class="verde">● ${Xiaomi.s.nome || "conta ligada"} ${Xiaomi.s.regiao ? "(" + Xiaomi.s.regiao + ")" : ""}</span><span class="azul toque" onclick="Xiaomi.sair();desenharAjustes()">sair</span></div>` :
-    `<input id="xUsr" placeholder="email, telefone ou ID Xiaomi" autocomplete="off"><input id="xPwd" type="password" placeholder="senha" style="margin-top:8px"><button class="botao pri" style="margin-top:8px" onclick="entrarXiaomi()">Entrar</button><div id="xMsg" class="dica" style="margin-top:6px">A senha só é usada para entrar e não fica guardada.</div>`;
+    `<button class="botao pri" onclick="entrarXiaomi()">Entrar na conta Xiaomi</button><div id="xMsg" class="dica" style="margin-top:6px">Abre a tela de entrada da própria Xiaomi. Digite lá a senha e o código, se ela pedir. O app não vê a sua senha.</div>`;
   $("log").textContent = LOG.join("\n");
 }
 async function parear() { $("chaveEstado").textContent = "procurando o painel..."; const ok = await Casa.parear(); desenharAjustes(); if (!ok) $("chaveEstado").innerHTML = `<span class="lar">Painel não encontrado. O celular está no Wi Fi de casa?</span>`; else atualizarCasa(); }
@@ -337,11 +337,9 @@ async function entrarSolar() {
   try { await Solar.definir(u, p); $("sPwd").value = ""; desenharAjustes(); atualizarSolar(true); } catch (e) { Solar.sair(); $("sMsg").textContent = e.message; }
 }
 async function entrarXiaomi() {
-  const u = $("xUsr").value.trim(), p = $("xPwd").value; if (!u || !p) return; $("xMsg").textContent = "entrando...";
-  try { const r = await Xiaomi.entrar(u, p);
-    if (r.verificar) { $("xMsg").innerHTML = `A Xiaomi pediu confirmação. <span class="azul toque" onclick="Android.abrir('${r.verificar}')">Abrir a verificação</span>, confirme o código e depois toque em Entrar de novo.`; return; }
-    $("xPwd").value = ""; desenharAjustes(); lerRobo();
-  } catch (e) { $("xMsg").textContent = e.message; }
+  $("xMsg").textContent = "abrindo a tela da Xiaomi...";
+  try { await Xiaomi.entrarWeb(); desenharAjustes(); lerRobo(); }
+  catch (e) { $("xMsg").textContent = e.message; }
 }
 
 // ---------- ciclo ----------
