@@ -3,6 +3,8 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  schedule:
+    - cron: '17 9 */4 * *'   # de 4 em 4 dias so mexe no cache, para a chave de assinatura nao expirar
 permissions:
   contents: write
 jobs:
@@ -10,15 +12,25 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # mesma chave de assinatura em todas as versoes (fica no cache privado do GitHub, nao no repositorio):
+      # sem isso cada APK saia com uma chave nova e o Android recusava a atualizacao
+      - uses: actions/cache@v4
+        with: { path: ~/.android/debug.keystore, key: chave-assinatura-painel-v1 }
+      - if: github.event_name == 'schedule'
+        run: echo "so renovando o cache da chave"
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.9' }
-      - run: gradle :app:assembleDebug --no-daemon
-      - run: cp app/build/outputs/apk/debug/app-debug.apk PAINEL.apk
-      - uses: actions/upload-artifact@v4
+      - if: github.event_name != 'schedule'
+        run: gradle :app:assembleDebug --no-daemon
+      - if: github.event_name != 'schedule'
+        run: cp app/build/outputs/apk/debug/app-debug.apk PAINEL.apk
+      - if: github.event_name != 'schedule'
+        uses: actions/upload-artifact@v4
         with: { name: PAINEL, path: PAINEL.apk }
-      - uses: softprops/action-gh-release@v2
+      - if: github.event_name != 'schedule'
+        uses: softprops/action-gh-release@v2
         with:
           tag_name: apk-${{ github.run_number }}
           name: PAINEL ${{ github.run_number }}
