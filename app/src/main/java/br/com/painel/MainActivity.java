@@ -144,12 +144,13 @@ public class MainActivity extends Activity {
                     if (feito[0]) return; feito[0] = true;
                     cm.flush();
                     JSONObject r = new JSONObject();
-                    try { r.put("cookies", String.valueOf(cm.getCookie("https://account.xiaomi.com"))); } catch (Exception ignored) { }
+                    try { r.put("cookies", String.valueOf(cm.getCookie("https://account.xiaomi.com/pass/serviceLogin"))); } catch (Exception ignored) { }
                     d.dismiss(); responder(id, r);
                 };
                 w.setWebViewClient(new WebViewClient() {
                     @Override public void onPageStarted(WebView v, String url, android.graphics.Bitmap f) {
-                        if (url != null && url.contains("sts.api.io.mi.com")) { v.stopLoading(); terminar.run(); }
+                        String host = url == null ? "" : String.valueOf(android.net.Uri.parse(url).getHost());
+                        if (host.endsWith("api.io.mi.com")) { v.stopLoading(); terminar.run(); }
                     }
                 });
                 fechar.setOnClickListener(v -> {

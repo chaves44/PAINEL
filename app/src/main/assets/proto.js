@@ -196,7 +196,7 @@ const Xiaomi = {
     const r0 = await new Promise(ok => { const id = "x" + (++seq); pendentes[id] = ok; Android.xiaomiLogin(id, dev); });
     if (r0.cancelado) throw new Error("login cancelado");
     const ck = r0.cookies || "";
-    if (!/passToken=/.test(ck)) { log("[xiaomi] sem passToken; cookies:", ck.replace(/=([^;]{6})[^;]*/g, "=$1…")); throw new Error("a Xiaomi não liberou o acesso; tente de novo"); }
+    if (!/passToken=/.test(ck)) { log("[xiaomi] sem passToken; cookies:", ck.split(";").map(c => c.split("=")[0].trim()).join(",")); throw new Error("a Xiaomi não liberou o acesso; tente de novo"); }
     const r1 = await http({ url: "https://account.xiaomi.com/pass/serviceLogin?sid=xiaomiio&_json=true", headers: { "User-Agent": ua, Cookie: ck + "; sdkVersion=accountsdk-18.8.15; deviceId=" + dev } });
     const j = JSON.parse(r1.body.replace("&&&START&&&", ""));
     if (!j.ssecurity || !j.location) { log("[xiaomi] serviceLogin", j.code, j.desc || ""); throw new Error(j.desc || "a Xiaomi não devolveu o acesso"); }
