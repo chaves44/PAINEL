@@ -15,9 +15,12 @@ jobs:
       # mesma chave de assinatura em todas as versoes (fica no cache privado do GitHub, nao no repositorio):
       # sem isso cada APK saia com uma chave nova e o Android recusava a atualizacao
       - uses: actions/cache@v4
-        with: { path: ~/.android/debug.keystore, key: chave-assinatura-painel-v1 }
-      - if: github.event_name == 'schedule'
-        run: echo "so renovando o cache da chave"
+        with: { path: ~/painel-chave, key: chave-assinatura-painel-v2 }
+      - name: chave de assinatura (cria so na primeira vez)
+        run: |
+          mkdir -p ~/painel-chave
+          [ -f ~/painel-chave/assinatura.jks ] || keytool -genkeypair -keystore ~/painel-chave/assinatura.jks -storepass painelapp -keypass painelapp -alias painel -keyalg RSA -keysize 2048 -validity 20000 -dname "CN=Painel, O=Casa, C=BR"
+          echo "PAINEL_CHAVE=$HOME/painel-chave/assinatura.jks" >> $GITHUB_ENV
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v4
