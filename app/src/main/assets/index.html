@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Painel</title>
+<style>
+:root{--fundo:#0a0d10;--cartao:#171c22;--cartao2:#212932;--linha:#2c3540;--texto:#f2f4f6;--fraco:#7d8894;--cinza:#aab4bf;
+ --azul:#3aa0ff;--verde:#2fd16b;--sol:#ffc83d;--laranja:#ff9f1a;--verm:#ff6b5a;--roxo:#c792ea}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--fundo);color:var(--texto);font:15px/1.35 system-ui,Roboto,sans-serif;overscroll-behavior:none}
+body{padding:env(safe-area-inset-top) 12px calc(16px + env(safe-area-inset-bottom))}
+.num{font-family:"Roboto Mono",ui-monospace,monospace;font-weight:700;font-variant-numeric:tabular-nums}
+.tela{display:none;flex-direction:column;gap:10px;padding-top:10px}
+.tela.ativa{display:flex}
+.cartao{background:var(--cartao);border-radius:16px;padding:12px 14px;position:relative}
+.toque{cursor:pointer}.toque:active{filter:brightness(1.3)}
+.topo{display:flex;align-items:center;gap:12px;min-height:52px}
+.voltar{width:44px;height:44px;border-radius:50%;background:var(--cartao2);display:grid;place-items:center;flex:none}
+.titulo{font-size:21px;font-weight:700;flex:1}
+.rot{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--fraco)}
+.fraco{color:var(--fraco)}.cinza{color:var(--cinza)}.verde{color:var(--verde)}.sol{color:var(--sol)}.azul{color:var(--azul)}.lar{color:var(--laranja)}.verm{color:var(--verm)}
+.grade2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.grade3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.lin{display:flex;align-items:center;gap:8px}
+.ent{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.grande{font-size:38px;line-height:1}.medio{font-size:26px;line-height:1.05}.uni{font-size:14px;color:var(--cinza);margin-left:3px;font-weight:600}
+.pill:empty{display:none}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:999px;background:var(--cartao2);font-size:13px;font-weight:600}
+.botao{border:0;border-radius:14px;padding:14px;font:600 16px system-ui;color:var(--texto);background:var(--cartao2);width:100%}
+.botao.pri{background:var(--azul)}.botao.ok{background:#1f8f4c}.botao.alerta{background:#b8451f}
+input{width:100%;padding:12px;border-radius:12px;border:1px solid var(--linha);background:var(--fundo);color:var(--texto);font-size:16px}
+canvas{width:100%;display:block}
+.comodo{border-radius:16px;padding:16px 14px;display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:18px;color:#0b0f13}
+.comodo small{font-weight:600;font-size:13px;opacity:.75}
+.aviso{background:#3a2a10;color:var(--laranja);border-radius:12px;padding:10px 12px;font-weight:600;font-size:14px}
+.erro{background:#3a1814;color:#ffb3a8}
+#log{white-space:pre-wrap;font:12px ui-monospace,monospace;color:var(--cinza);max-height:50vh;overflow:auto}
+.dica{font-size:13px;color:var(--fraco)}
+</style></head>
+<body>
+
+<!-- INICIO -->
+<section class="tela ativa" id="t-casa">
+ <div class="cartao">
+  <div class="ent"><div><div class="num" style="font-size:52px;line-height:1" id="hora">--:--</div><div class="cinza" id="data" style="font-weight:600;margin-top:4px"></div></div>
+  <div style="text-align:right"><div id="climaIcone"></div><div class="num medio" id="temp">--°</div><div class="num" style="font-size:13px"><span class="lar" id="tmax"></span> <span class="azul" id="tmin"></span> <span class="cinza" id="umid"></span></div></div></div>
+ </div>
+ <div class="cartao lin" style="justify-content:space-around;padding:10px" id="faixaSol"></div>
+ <div id="alertaChuva"></div>
+ <div class="cartao toque" onclick="ir('caixas')"><div class="grade2" id="caixasResumo"></div></div>
+ <div class="grade2">
+  <div class="cartao toque" onclick="ir('robo')"><div class="rot">Robô</div><div id="roboResumo" style="margin-top:6px">...</div></div>
+  <div class="cartao toque" onclick="ir('solar')"><div class="rot">Solar hoje</div><div id="solarResumo" style="margin-top:6px">...</div></div>
+ </div>
+ <div class="cartao"><div class="grade3" id="previsao"></div></div>
+ <div class="lin" style="justify-content:center;margin-top:4px"><span class="pill toque" onclick="ir('ajustes')">⚙ Ajustes</span></div>
+</section>
+
+<!-- ROBO -->
+<section class="tela" id="t-robo">
+ <div class="topo"><div class="voltar toque" onclick="voltar()">‹</div><div class="titulo">Robô</div><span class="pill" id="roboEstado">...</span></div>
+ <div id="roboAviso"></div>
+ <div id="comodos" style="display:flex;flex-direction:column;gap:10px"></div>
+ <div class="grade2" id="roboBotoes"></div>
+</section>
+
+<!-- CAIXAS -->
+<section class="tela" id="t-caixas">
+ <div class="topo"><div class="voltar toque" onclick="voltar()">‹</div><div class="titulo">Caixas d'água</div></div>
+ <div id="caixasDet" style="display:flex;flex-direction:column;gap:10px"></div>
+ <div class="dica">Calibração: com a caixa cheia, toque duas vezes em CHEIA; com ela bem baixa, duas vezes em VAZIA. Vale para o painel e para o app.</div>
+</section>
+
+<!-- SOLAR -->
+<section class="tela" id="t-solar">
+ <div class="topo"><div class="voltar toque" onclick="voltar()">‹</div><div class="titulo">Solar Viçosa</div><span class="pill" id="solStatus"></span></div>
+ <div id="solAviso"></div>
+ <div class="cartao grade2" style="align-items:center">
+  <div style="text-align:center"><canvas id="gauge" height="120"></canvas></div>
+  <div><div class="ent"><span class="rot">Hoje</span><span class="sol toque" onclick="abrirHistHoje()" style="font-weight:700">ver ›</span></div>
+   <div class="num grande sol" id="solHoje">--</div><div class="num" style="font-size:13px;margin-top:6px" id="solOntem"></div>
+   <div class="num verde" style="margin-top:4px" id="solReais"></div></div>
+ </div>
+ <div class="cartao"><div class="ent"><span class="rot">Curva do dia</span><span class="num cinza" style="font-size:13px" id="solPico"></span></div><canvas id="curva" height="190"></canvas></div>
+ <div class="grade3">
+  <div class="cartao toque" onclick="ir('hist')"><div class="rot">Mês</div><div class="num medio" id="solMes">--</div><div class="sol" style="font-size:13px;font-weight:700;margin-top:4px">histórico ›</div></div>
+  <div class="cartao"><div class="rot">Amanhã</div><div class="num medio sol" id="solAmanha">--</div><div class="cinza" style="font-size:13px;margin-top:4px" id="solAmanhaTxt"></div></div>
+  <div class="cartao toque" onclick="ir('consumo')"><div class="rot">Excedente</div><div class="num medio verde" id="solExc">--</div><div class="azul" style="font-size:13px;font-weight:700;margin-top:4px" id="solExcR"></div></div>
+ </div>
+</section>
+
+<!-- HISTORICO -->
+<section class="tela" id="t-hist">
+ <div class="topo"><div class="voltar toque" onclick="voltar()">‹</div><div class="titulo" id="histTitulo">Geração por mês</div></div>
+ <div class="cartao"><div class="ent"><span class="rot" id="histSub"></span><span class="num cinza" style="font-size:13px" id="histTot"></span></div><canvas id="histCanvas" height="300"></canvas></div>
+ <div id="histExtra"></div>
+ <div class="dica" id="histDica"></div>
+</section>
+
+<!-- CONSUMO -->
+<section class="tela" id="t-consumo">
+ <div class="topo"><div class="voltar toque" onclick="voltar()">‹</div><div class="titulo">Consumo das casas</div></div>
+ <div class="cartao toque" onclick="ir('compara')"><div class="rot">12 meses de conta e excedente</div><div class="lin" style="gap:14px;margin-top:8px"><canvas id="pizza" width="150" height="150" style="width:130px;flex:none"></canvas><div id="pizzaLeg" style="flex:1"></div></div></div>
+ <div id="casasLista" style="display:flex;flex-direction:column;gap:10px"></div>
+</section>
+
+<!-- MES A MES -->
+<section class="tela" id="t-compara">
+ <div class="topo"><div class="voltar toque" onclick="voltar()">‹</div><div class="titulo">Mês a mês</div></div>
+ <div class="grade3" id="compLeg"></div>
+ <div class="cartao"><canvas id="compCanvas" height="300"></canvas></div>
+ <div class="cartao" id="compMes"></div>
+</section>
+
+<!-- AJUSTES -->
+<section class="tela" id="t-ajustes">
+ <div class="topo"><div class="voltar toque" onclick="voltar()">‹</div><div class="titulo">Ajustes</div></div>
+ <div class="cartao"><div class="rot">Chave da casa (caixas e contas)</div><div id="chaveEstado" style="margin:6px 0 10px"></div>
+  <button class="botao" onclick="parear()">Pegar a chave no Wi Fi de casa</button>
+  <div class="dica" style="margin-top:8px">Com o celular no Wi Fi de casa, o painel entrega a chave sozinho. Só precisa fazer uma vez.</div></div>
+ <div class="cartao"><div class="rot">Solar (login do SmartClient)</div><div id="solLogin" style="margin-top:8px"></div></div>
+ <div class="cartao"><div class="rot">Robô (conta Xiaomi do Mi Home)</div><div id="xmLogin" style="margin-top:8px"></div></div>
+ <div class="cartao"><div class="ent"><span class="rot">Registro</span><span class="azul toque" onclick="document.getElementById('log').textContent=LOG.join('\n')">atualizar</span></div><div id="log"></div></div>
+</section>
+
+<script src="proto.js"></script>
+<script src="app.js"></script>
+</body></html>
