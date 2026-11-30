@@ -6,8 +6,8 @@ android {
         applicationId 'br.com.painel'
         minSdk 26
         targetSdk 34
-        versionCode 9
-        versionName '2.6'
+        versionCode 10
+        versionName '2.7'
     }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }

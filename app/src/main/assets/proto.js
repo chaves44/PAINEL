@@ -152,7 +152,10 @@ const Solar = {
     const c = new Array(288).fill(null);
     const d = await this.json("&action=queryPlantActiveOuputPowerOneDay&plantid=" + this.s.pid + "&date=" + data);
     if (!d) return c;
-    for (const x of d.dat.outputPower || []) { const ts = x.ts || ""; const k = Math.floor((parseInt(ts.slice(11, 13)) * 60 + parseInt(ts.slice(14, 16))) / 5); if (k >= 0 && k < 288) c[k] = parseFloat(x.val) || 0; }
+    // a nuvem devolve o dia inteiro, com 0 nas horas que ainda nao chegaram: no dia de hoje, corta no agora
+    const ag = new Date(), hoje = ag.getFullYear() + "-" + String(ag.getMonth() + 1).padStart(2, "0") + "-" + String(ag.getDate()).padStart(2, "0");
+    const kMax = data === hoje ? Math.floor((ag.getHours() * 60 + ag.getMinutes()) / 5) : 287;
+    for (const x of d.dat.outputPower || []) { const ts = x.ts || ""; const k = Math.floor((parseInt(ts.slice(11, 13)) * 60 + parseInt(ts.slice(14, 16))) / 5); if (k >= 0 && k < 288 && k <= kMax) c[k] = parseFloat(x.val) || 0; }
     return c;
   },
   async meses(ano) {

@@ -203,7 +203,11 @@ async function atualizarSolar(curvas) {
     // o inversor desliga a noite: o ultimo dado (de ontem) traz o "hoje" de ontem; depois da meia noite vira 0
     const q = D.sol.quando || "", hj = hojeIso();
     if (q && q.slice(0, 10) !== hj) { D.sol.hoje = 0; D.sol.potKW = 0; }
-    if (q && q.slice(0, 7) !== hj.slice(0, 7)) D.sol.mes = 0; } catch (e) { log("[solar]", e.message); D.solErro = e.message; }
+    if (q && q.slice(0, 7) !== hj.slice(0, 7)) D.sol.mes = 0;
+    else {   // a nuvem as vezes manda o "mes" igual ao dia (26 kWh quando ja eram 41 kWh): soma os dias
+      try { const ag = new Date(), ds = await Solar.dias(ag.getFullYear(), ag.getMonth() + 1);
+        const antes = ds.slice(0, ag.getDate() - 1).reduce((a, v) => a + (v || 0), 0);
+        if ((D.sol.mes || 0) < antes + (D.sol.hoje || 0)) D.sol.mes = antes + (D.sol.hoje || 0); } catch (e) {} } } catch (e) { log("[solar]", e.message); D.solErro = e.message; }
   if (curvas) { try { D.curvaHoje = await Solar.curva(hojeIso()); if (D.diaOntem !== hojeIso(-1)) { D.curvaOntem = await Solar.curva(hojeIso(-1)); D.diaOntem = hojeIso(-1); } } catch (e) {} }
   desenharCasa(); if (pilha.at(-1) === "solar") desenharSolar();
 }
