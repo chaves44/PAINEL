@@ -39,9 +39,28 @@ export class Ponte extends DurableObject {
       if (x >= 0 && x < 480 && y >= 0 && y < 480 && this.toques.length < 20) this.toques.push({ x, y });
       return new Response("ok", { headers: { "Cache-Control": "no-store" } });
     }
+    // ---- dados guardados: o app le daqui mesmo com o painel desligado ----
+    // caixa1/caixa2: leitura dos sensores; calib1/calib2: CHEIA e VAZIA; contas: Enel das 3 casas
+    if (u.pathname === "/d/tudo") {
+      const m = await this.ctx.storage.get(CHAVES_DADOS);
+      const o = {}; for (const [k, v] of m) o[k] = v;
+      o.agora = agora;
+      return Response.json(o, { headers: { "Cache-Control": "no-store" } });
+    }
+    if (u.pathname === "/d/set" && req.method === "POST") {
+      const ch = u.searchParams.get("chave") || "";
+      if (!CHAVES_DADOS.includes(ch)) return new Response("chave?", { status: 400 });
+      const txt = await req.text();
+      if (txt.length > 20000) return new Response("grande", { status: 413 });
+      let v; try { v = JSON.parse(txt); } catch { return new Response("json?", { status: 400 }); }
+      if (ch.startsWith("caixa")) v.em = agora;   // hora de chegada pelo relogio da ponte
+      await this.ctx.storage.put(ch, v);
+      return new Response("ok", { headers: { "Cache-Control": "no-store" } });
+    }
     return new Response("?", { status: 404 });
   }
 }
+const CHAVES_DADOS = ["caixa1", "caixa2", "calib1", "calib2", "contas"];
 
 const PAGINA = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
