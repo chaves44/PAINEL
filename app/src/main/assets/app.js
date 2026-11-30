@@ -11,8 +11,6 @@ const CORES_CASAS = [COR.azul, COR.sol, COR.roxo];
 const SOL_KWP = 15 * 0.55, SOL_MAX_KW = 8;
 const VALOR_GERADO = 0.70;   // R$ por kWh gerado: parte e gasta na hora e a maior parte vira credito (igual ao painel)
 const NUVEM_DESDE = "2026-11-29";   // a nuvem do SmartClient so tem dados a partir deste dia
-// energia que o SITIO jogou na rede (contas da Enel, HFP INJ), no mes do periodo; usada antes da nuvem existir
-const CONTA_SITIO = { "2025-10": 929, "2025-11": 642, "2025-12": 872, "2026-01": 626, "2026-02": 837, "2026-03": 597, "2026-04": 810, "2026-05": 597, "2026-06": 791, "2026-07": 648, "2026-08": 783, "2026-09": 1150, "2026-10": 774 };
 const D = { clima: null, solSol: null, sol: null, curvaHoje: null, curvaOntem: null, casa: null, robo: null };
 
 // ---------- navegacao ----------
@@ -401,7 +399,6 @@ async function carregarHist() {
   try {
     if (H.nivel === "mes") { const t = new Date(), A = t.getFullYear(); const a1 = await Solar.meses(A), a0 = await Solar.meses(A - 1);
       H.dados = []; for (let j = 0; j < 12; j++) { let m = t.getMonth() - 11 + j, a = A; if (m < 0) { m += 12; a--; } const k = a + "-" + String(m + 1).padStart(2, "0"); let v = k < NUVEM_DESDE.slice(0, 7) ? null : (a === A ? a1 : a0)[m], conta = false;
-        if (!(v > 0) && CONTA_SITIO[k]) { v = CONTA_SITIO[k]; conta = true; }
         H.dados.push({ rot: MESES[m], ano: a, mes: m + 1, v, conta }); } }
     else if (H.nivel === "dia") { const d = await Solar.dias(H.ano, H.mes); const n = new Date(H.ano, H.mes, 0).getDate(); H.dados = d.slice(0, n).map((v, i) => ({ rot: String(i + 1), dia: i + 1, v })); }
     else { const iso = H.ano + "-" + String(H.mes).padStart(2, "0") + "-" + String(H.dia).padStart(2, "0"); H.dados = await Solar.curva(iso);
@@ -424,12 +421,12 @@ function desenharHist() {
   const { g, w, h } = tela(c); const x0 = 40, x1 = w - 4, yb = h - 24, HH = h - 50;
   const vs = H.dados.map(d => d.v || 0); const esc = escala(Math.max(...vs, 1)); eixoY(g, x0, x1, yb, HH, esc, "kWh");
   const bw = (x1 - x0) / H.dados.length;
-  H.dados.forEach((d, i) => { const hh = (d.v || 0) / esc.topo * HH; g.fillStyle = d.v == null ? COR.linha : d.conta ? COR.lar : COR.sol; g.fillRect(x0 + i * bw + 2, yb - hh, Math.max(2, bw - 4), Math.max(hh, 2));
+  H.dados.forEach((d, i) => { const hh = (d.v || 0) / esc.topo * HH; g.fillStyle = d.v == null ? COR.linha : COR.sol; g.fillRect(x0 + i * bw + 2, yb - hh, Math.max(2, bw - 4), Math.max(hh, 2));
     if (H.nivel === "mes" || (i + 1) % 5 === 0 || i === 0) { g.fillStyle = COR.fraco; g.textAlign = "center"; g.textBaseline = "top"; g.fillText(d.rot, x0 + i * bw + bw / 2, yb + 6); } });
   const tot = vs.reduce((a, b) => a + b, 0); $("histTot").textContent = nf(tot) + " kWh";
   const com = vs.filter(v => v > 0).length;
-  $("histSub").textContent = H.nivel === "mes" ? "12 meses injetados" : "média " + nf(tot / Math.max(1, com), 1) + " kWh por dia" + (com < 5 ? " em " + com + (com === 1 ? " dia" : " dias") : "");
-  $("histExtra").innerHTML = ""; $("histDica").textContent = H.nivel === "mes" ? "Laranja: injetado na rede (conta da Enel). Amarelo: nuvem. Toque num mês para ver os dias." : com ? "Toque num dia para ver as horas." : "Sem dados diários: os meses das contas da Enel só têm o total. A nuvem guarda os dias desde " + NUVEM_DESDE.split("-").reverse().join("/") + ".";
+  $("histSub").textContent = H.nivel === "mes" ? "medido pelo inversor" : "média " + nf(tot / Math.max(1, com), 1) + " kWh por dia" + (com < 5 ? " em " + com + (com === 1 ? " dia" : " dias") : "");
+  $("histExtra").innerHTML = ""; $("histDica").textContent = H.nivel === "mes" ? "Só a geração medida pelo inversor. A nuvem do SmartClient guarda os dados desde " + NUVEM_DESDE.split("-").reverse().join("/") + (D.sol && D.sol.total ? "; no total, o inversor já gerou " + nf(D.sol.total) + " kWh." : ".") + " Toque num mês para ver os dias." : com ? "Toque num dia para ver as horas." : "Sem dados: a nuvem do SmartClient guarda a geração desde " + NUVEM_DESDE.split("-").reverse().join("/") + ".";
   c.onclick = ev => { const r = c.getBoundingClientRect(); const i = Math.floor((ev.clientX - r.left - x0) / bw); const d = H.dados[i]; if (!d) return;
     if (H.nivel === "mes") Object.assign(H, { nivel: "dia", ano: d.ano, mes: d.mes }); else Object.assign(H, { nivel: "hora", dia: d.dia, vsAno: false });
     pilhaHist.push(1); carregarHist(); };
