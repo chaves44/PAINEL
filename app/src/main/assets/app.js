@@ -22,7 +22,7 @@ window.voltar = () => { if (pilha.length <= 1) return false; pilha.pop(); mostra
 function mostrar(t) {
   document.querySelectorAll(".tela").forEach(s => s.classList.toggle("ativa", s.id === "t-" + t));
   window.scrollTo(0, 0);
-  ({ casa: desenharCasa, robo: abrirRobo, caixas: desenharCaixas, solar: abrirSolar, hist: () => abrirHist(), consumo: desenharConsumo, compara: desenharCompara, ajustes: desenharAjustes })[t]?.();
+  ({ casa: desenharCasa, robo: abrirRobo, limpeza: desenharLimpeza, agenda: () => { desenharAgenda(); atualizarCasa().then(() => pilha.at(-1) === "agenda" && desenharAgenda()); }, editor: desenharEditor, caixas: desenharCaixas, solar: abrirSolar, hist: () => abrirHist(), consumo: desenharConsumo, compara: desenharCompara, ajustes: desenharAjustes })[t]?.();
 }
 
 // ---------- graficos ----------
@@ -112,53 +112,95 @@ function desenharCasa() {
   // robo
   const r = D.robo;
   $("roboResumo").innerHTML = !Xiaomi.logado() ? `<span class="fraco">entrar na conta Xiaomi (Ajustes)</span>` : !r ? `<span class="fraco">buscando...</span>` :
-    `<div style="font-weight:700;font-size:17px">${estadoTxt(r.estado)}</div><div class="num cinza" style="font-size:13px;margin-top:4px">bateria ${r.bateria} %</div>`;
+    `<div style="font-weight:700;font-size:17px">${trabalhando(r.estado) && comodoAtivo() ? COMODOS[comodoAtivo().k].nome + " · " + estadoTxt(r.estado) : estadoTxt(r.estado)}</div><div class="num cinza" style="font-size:13px;margin-top:4px">bateria ${r.bateria} %</div>`;
   // solar
   const s = D.sol;
   $("solarResumo").innerHTML = !Solar.logado() ? `<span class="fraco">entrar no SmartClient (Ajustes)</span>` : !s ? `<span class="fraco">buscando...</span>` :
     `<div class="num medio sol">${nf(s.hoje, 1)}<span class="uni">kWh</span></div><div class="num cinza" style="font-size:13px;margin-top:4px">agora ${nf(s.potKW, 2)} kW</div>`;
 }
 
-// ---------- robo ----------
+// ---------- robo (Maradona): mesmas telas do painel ----------
 const COMODOS = [
-  { nome: "Sala", id: "923001051911", cor: "#6ec4b2", asp: 2, agua: 1, min: 24 },
-  { nome: "Casal", id: "923001051916", cor: "#f2968c", asp: 3, agua: 1, min: 14 },
-  { nome: "Daniel", id: "923001051964", cor: "#b89ce6", asp: 3, agua: 1, min: 9 },
-  { nome: "André", id: "923001051954", cor: "#80b0e8", asp: 3, agua: 1, min: 10 },
-  { nome: "Computador", id: "923001051912", cor: "#f6be5c", asp: 3, agua: 1, min: 11 },
+  { nome: "Sala", k: "sala", id: "923001051911", asp: 2, agua: 1, min: 24, largo: true },
+  { nome: "Casal", k: "casal", id: "923001051916", asp: 3, agua: 1, min: 14, largo: true },
+  { nome: "Daniel", k: "daniel", id: "923001051964", asp: 3, agua: 1, min: 9 },
+  { nome: "André", k: "andre", id: "923001051954", asp: 3, agua: 1, min: 10 },
+  { nome: "Computador", k: "comp", id: "923001051912", asp: 3, agua: 1, min: 11, largo: true },
 ];
-function estadoTxt(e) { return ({ 1: "parado", 2: "pausado", 3: "voltando à base", 4: "carregando", 5: "limpando", 6: "limpando", 7: "limpando", 10: "na base", 13: "carregado" })[e] || ("estado " + e); }
+const CORCOM = ["#6ec4b2", "#f2968c", "#b89ce6", "#80b0e8", "#f6be5c"];
+function estadoTxt(e) { return ({ 1: "parado", 2: "pausado", 3: "voltando à base", 4: "carregando", 5: "limpando", 6: "limpando", 7: "limpando", 10: "na base", 13: "carregado" })[e] || (e == null ? "..." : "estado " + e); }
 const limpando = e => e === 5 || e === 6 || e === 7;
+const trabalhando = e => limpando(e) || e === 2 || e === 3;
+const RP = () => (D.casa && D.casa.robo) || {};   // o que o painel publicou: agenda, tempos aprendidos, comodo ativo
+function tempoComodo(i) { const t = RP().tempos, l = ler("roboTempos", {}); return t && t[i] > 60 ? t[i] : l[i] > 60 ? l[i] : COMODOS[i].min * 60; }
+function aprendido(i) { const a = RP().aprendido; return !!(a && a[i]); }
+// comodo sendo limpo: o mais recente entre o que o app mandou e o que o painel mandou
+function comodoAtivo() {
+  const app = ler("roboAtivo", null), pn = RP();
+  const daApp = app && app.k >= 0 ? app : null, doPainel = pn.ativo >= 0 && pn.inicio ? { k: pn.ativo, inicio: pn.inicio * 1000 } : null;
+  if (daApp && doPainel) return daApp.inicio >= doPainel.inicio ? daApp : doPainel;
+  return daApp || doPainel;
+}
 async function lerRobo() {
   if (!Xiaomi.logado()) return;
   try {
     if (!Xiaomi.s.did) await Xiaomi.acharRobo();
     const p = await Xiaomi.props([[2, 1], [3, 1], [7, 22], [7, 23]]);
-    D.robo = { estado: p["2.1"], bateria: p["3.1"], tempo: p["7.22"], area: p["7.23"], em: Date.now() };
+    const antes = D.robo && D.robo.estado;
+    D.robo = { estado: p["2.1"], bateria: p["3.1"], tempo: p["7.22"], area: p["7.23"], em: Date.now() }; D.roboErro = null;
+    const at = ler("roboAtivo", null);
+    if (at && !trabalhando(D.robo.estado) && Date.now() - at.inicio > 30000) {   // terminou: aprende o tempo do comodo (media simples no celular)
+      if (limpando(antes) || antes === 3) { const seg = Math.round((Date.now() - at.inicio - (at.pausado || 0)) / 1000); const t = ler("roboTempos", {}); if (seg > 60) { t[at.k] = t[at.k] ? Math.round((t[at.k] * 2 + seg) / 3) : seg; guardar("roboTempos", t); } }
+      guardar("roboAtivo", null);
+    }
   } catch (e) { log("[robo]", e.message); D.roboErro = e.message; }
-  desenharCasa(); if (pilha.at(-1) === "robo") desenharRobo();
+  desenharCasa(); const t = pilha.at(-1); if (t === "robo") desenharRobo(); if (t === "limpeza") desenharLimpeza();
+  if (t === "robo" && D.robo && trabalhando(D.robo.estado) && comodoAtivo()) { pilha.pop(); ir("limpeza"); }
 }
-function abrirRobo() { desenharRobo(); lerRobo(); }
-function desenharRobo() {
-  const r = D.robo;
-  $("roboEstado").textContent = r ? estadoTxt(r.estado) + " · " + r.bateria + " %" : "...";
-  $("roboAviso").innerHTML = !Xiaomi.logado() ? `<div class="aviso">Entre na conta Xiaomi em Ajustes para comandar o robô.</div>` : D.roboErro ? `<div class="aviso erro">${D.roboErro}</div>` : "";
-  const ativo = ler("roboComodo", -1);
-  $("comodos").innerHTML = COMODOS.map((c, i) => `<div class="comodo toque" style="background:${c.cor}" onclick="limparComodo(${i})"><span>${c.nome}${r && limpando(r.estado) && ativo === i ? " · limpando" : ""}</span><small>≈ ${c.min} min · ${c.asp === 3 ? "turbo" : "médio"}</small></div>`).join("");
-  const trabalhando = r && (limpando(r.estado) || r.estado === 2 || r.estado === 3);
-  $("roboBotoes").innerHTML = trabalhando ? `<button class="botao" onclick="roboPausar()">${r.estado === 2 ? "Continuar" : "Pausar"}</button><button class="botao pri" onclick="roboBase()">Voltar à base</button>` : "";
+function abrirRobo() { desenharRobo(); lerRobo(); if (!D.casa) atualizarCasa(); }
+function seloEstado(e) {
+  if (limpando(e)) return `<svg width="30" height="30" viewBox="0 0 30 30" class="gira"><circle cx="15" cy="15" r="13" fill="none" stroke="#ffc83d" stroke-width="2.5"/><g stroke="#ffc83d" stroke-width="3.5" stroke-linecap="round"><line x1="15" y1="15" x2="15" y2="5"/><line x1="15" y1="15" x2="23.7" y2="20"/><line x1="15" y1="15" x2="6.3" y2="20"/></g></svg>`;
+  if (e === 2) return `<svg width="30" height="30" viewBox="0 0 30 30"><circle cx="15" cy="15" r="13" fill="none" stroke="#ff9f1a" stroke-width="2.5"/><rect x="9.5" y="8" width="4" height="14" rx="1.5" fill="#ff9f1a"/><rect x="16.5" y="8" width="4" height="14" rx="1.5" fill="#ff9f1a"/></svg>`;
+  if (e === 3) return `<svg width="30" height="30" viewBox="0 0 30 30"><path d="M15 5 L26 15 H22 V25 H8 V15 H4 Z" fill="#2fd16b"/></svg>`;
+  return "";
+}
+function bateriaSvg(b, carregando) {
+  const cor = b == null ? "#aab4bf" : b < 20 ? "#e53935" : b < 40 ? "#ff9f1a" : "#2faa5a", partes = b == null ? 0 : Math.max(0, Math.min(4, Math.floor((b + 24) / 25)));
+  let s = `<svg viewBox="0 0 58 30" style="height:100%;max-height:44px"><rect x="2" y="3" width="46" height="24" rx="6" fill="#141414"/><rect x="5" y="6" width="40" height="18" rx="3" fill="#fafaf6"/><rect x="49" y="10" width="6" height="10" rx="2" fill="#141414"/>`;
+  for (let i = 0; i < 4; i++) s += `<rect x="${7 + i * 10}" y="8" width="8" height="14" rx="2" fill="${i < partes ? cor : "#dcdcd6"}"${carregando && i === partes - 1 ? ' class="pisca"' : ""}/>`;
+  return s + "</svg>";
 }
 let confirmar = null;
+function desenharRobo() {
+  const r = D.robo, at = comodoAtivo();
+  $("roboEstado").textContent = r ? estadoTxt(r.estado) + " · " + r.bateria + " %" : "...";
+  $("roboAviso").innerHTML = !Xiaomi.logado() ? `<div class="aviso">Entre na conta Xiaomi em Ajustes para comandar o robô.</div>` : D.roboErro ? `<div class="aviso erro">${D.roboErro}</div>` : "";
+  const nAg = (RP().agenda || []).filter(a => a.on).length;
+  $("comodos").innerHTML = COMODOS.map((c, i) => {
+    const ativo = r && trabalhando(r.estado) && at && at.k === i;
+    return `<div class="ladrilho toque${c.largo ? " largo" : ""}" style="background-image:url(img/${c.k}.jpg)" onclick="tocarComodo(${i})">
+      ${ativo ? `<div class="limpa"></div><div class="selo">${seloEstado(r.estado)}</div>` : ""}
+      <div class="tempo"><i class="${aprendido(i) ? "ok" : ""}"></i>≈ ${Math.round(tempoComodo(i) / 60)} min</div>
+      ${confirmar === i ? `<div class="confirma">Toque de novo para limpar ${c.nome}</div>` : ""}</div>`; }).join("") +
+    `<div class="ladrilho toque lin" style="background-image:url(img/bat.jpg);justify-content:center;gap:10px;padding:14%" onclick="acharMaradona(this)">
+       ${bateriaSvg(r ? r.bateria : null, r && r.estado === 4)}<span class="num" style="font-size:26px;color:#141414;white-space:nowrap">${r ? r.bateria : "-"}<span style="font-size:14px"> %</span></span></div>
+     <div class="ladrilho toque" style="background-image:url(img/agenda.jpg)" onclick="ir('agenda')">${nAg ? `<span class="num" style="position:absolute;right:12px;top:50%;transform:translateY(-50%);width:30px;height:30px;border-radius:50%;background:#141414;color:#2fd16b;display:grid;place-items:center">${nAg}</span>` : ""}</div>`;
+}
+async function tocarComodo(i) {
+  const r = D.robo, at = comodoAtivo();
+  if (r && trabalhando(r.estado) && at && at.k === i) { ir("limpeza"); return; }   // ja esta limpando: abre a limpeza
+  if (confirmar !== i) { confirmar = i; desenharRobo(); setTimeout(() => { if (confirmar === i) { confirmar = null; desenharRobo(); } }, 4000); return; }
+  confirmar = null; desenharRobo(); await limparComodo(i);
+}
 async function limparComodo(i) {
   const c = COMODOS[i];
-  if (confirmar !== i) { confirmar = i; $("roboAviso").innerHTML = `<div class="aviso">Toque de novo em ${c.nome} para começar a limpar.</div>`; setTimeout(() => { if (confirmar === i) { confirmar = null; desenharRobo(); } }, 4000); return; }
-  confirmar = null; $("roboAviso").innerHTML = `<div class="aviso">Mandando limpar ${c.nome}...</div>`;
+  $("roboAviso").innerHTML = `<div class="aviso">Mandando limpar ${c.nome}...</div>`;
   try {
     await ajustarPotencia(c.asp);
     await Xiaomi.definir(7, 5, c.asp); await Xiaomi.definir(7, 6, c.agua);
     const ok = await Xiaomi.acao(2, 7, [{ piid: 10, value: c.id }]);
-    guardar("roboComodo", i);
-    $("roboAviso").innerHTML = ok ? `<div class="aviso" style="color:var(--verde);background:#123222">${c.nome}: limpeza começou.</div>` : `<div class="aviso erro">O robô não confirmou.</div>`;
+    if (ok) { guardar("roboAtivo", { k: i, inicio: Date.now(), pausado: 0 }); $("roboAviso").innerHTML = ""; ir("limpeza"); }
+    else $("roboAviso").innerHTML = `<div class="aviso erro">O robô não confirmou.</div>`;
   } catch (e) { $("roboAviso").innerHTML = `<div class="aviso erro">${e.message}</div>`; }
   setTimeout(lerRobo, 3000);
 }
@@ -172,8 +214,100 @@ async function ajustarPotencia(pot) {
     await Xiaomi.api("/miotspec/action", { params: { did: Xiaomi.s.did, siid: 7, aiid: 9, in: [{ piid: 34, value: novo }, { piid: 33, value: mapa }] } });
   } catch (e) { log("[robo] potencia", e.message); }
 }
-async function roboPausar() { try { await Xiaomi.acao(2, D.robo && D.robo.estado === 2 ? 1 : 2, []); } catch (e) { log(e.message); } setTimeout(lerRobo, 2000); }
+async function acharMaradona(el) {   // como no painel: o toque na bateria faz o robo avisar onde esta
+  el.style.filter = "brightness(1.3)";
+  try { await Xiaomi.definir(4, 1, true); } catch (e) { log(e.message); }
+  setTimeout(() => el.style.filter = "", 800);
+}
+
+// ---- tela de limpeza ----
+function desenharLimpeza() {
+  const r = D.robo || {}, at = comodoAtivo(), i = at ? at.k : -1, c = COMODOS[i];
+  $("lzTopo").style.backgroundImage = c ? `url(img/${c.k}.jpg)` : "none";
+  $("lzSelo").innerHTML = seloEstado(r.estado);
+  $("lzAviso").innerHTML = !c && trabalhando(r.estado) ? `<div class="aviso">Limpeza iniciada fora do painel e do app (Mi Home).</div>` : "";
+  const total = c ? tempoComodo(i) : 0;
+  let feito = at ? (Date.now() - at.inicio - (at.pausado || 0)) / 1000 : 0;
+  if (!at && r.tempo > 0) feito = r.tempo * 60;
+  if (r.estado === 2 && at && at.pausaEm) feito -= (Date.now() - at.pausaEm) / 1000;
+  feito = Math.max(0, feito);
+  const pct = !trabalhando(r.estado) && at ? 100 : total ? Math.min(99, Math.round(feito / total * 100)) : 0;
+  const resta = Math.max(0, total - feito);
+  const mmss = s => String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(Math.floor(s % 60)).padStart(2, "0");
+  // anel
+  const cv = $("lzAnel"), { g, w, h } = tela(cv), cx = w / 2, cy = h / 2, R = Math.min(w, h) / 2 - 12;
+  g.lineWidth = Math.max(10, R * 0.14); g.lineCap = "round";
+  g.strokeStyle = "#2c3540"; g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.stroke();
+  g.strokeStyle = c ? CORCOM[i] : COR.sol; g.beginPath(); g.arc(cx, cy, R, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * pct / 100); g.stroke();
+  g.fillStyle = "#fff"; g.textAlign = "center"; g.textBaseline = "middle"; g.font = `700 ${Math.round(R * 0.62)}px "Roboto Mono",monospace`; g.fillText(String(pct), cx - R * 0.08, cy);
+  g.font = `700 ${Math.round(R * 0.2)}px system-ui`; g.fillStyle = COR.cinza; g.fillText("%", cx + R * 0.48, cy + R * 0.12);
+  const relogio = `<svg width="30" height="30" viewBox="0 0 30 30"><circle cx="15" cy="15" r="12" fill="none" stroke="#fff" stroke-width="2.8"/><path d="M15 8 V15 L20 18" stroke="#fff" stroke-width="2.8" fill="none" stroke-linecap="round"/></svg>`;
+  const ampulheta = `<svg width="30" height="30" viewBox="0 0 30 30"><path d="M8 4 H22 M8 26 H22 M10 4 C10 12 20 12 20 15 C20 18 10 18 10 26 M20 4 C20 12 10 12 10 15 C10 18 20 18 20 26" stroke="#ffc83d" stroke-width="2.8" fill="none"/></svg>`;
+  const area = `<svg width="30" height="30" viewBox="0 0 30 30"><path d="M5 11 V5 H11 M19 5 H25 V11 M25 19 V25 H19 M11 25 H5 V19" stroke="#3aa0ff" stroke-width="2.8" fill="none"/></svg>`;
+  $("lzDados").innerHTML = `<div class="lzl">${relogio}<span>${mmss(feito)}</span></div><div class="lzl sol">${ampulheta}<span>${c ? mmss(resta) : "--:--"}</span></div>
+    <div class="lzl azul">${area}<span>${r.area >= 0 && at ? r.area : 0}<span class="uni">m²</span></span></div>`;
+  const barras = (n, cor) => `<svg width="26" height="20" viewBox="0 0 26 20">${[0, 1, 2, 3].map(k => `<rect x="${k * 6.5}" y="${14 - k * 4}" width="4.5" height="${6 + k * 4}" rx="1.2" fill="${k < n ? cor : "#3a4450"}"/>`).join("")}</svg>`;
+  $("lzInfo").innerHTML = `<div class="cartao lin" style="justify-content:center;height:56px">${bateriaSvg(r.bateria, r.estado === 4)}<span class="num" style="white-space:nowrap">${r.bateria ?? "-"} %</span></div>
+    <div class="cartao lin" style="justify-content:center;height:56px"><span style="font-size:24px">💨</span>${barras(c ? c.asp + 1 : 0, "#ff9f1a")}</div>
+    <div class="cartao lin" style="justify-content:center;height:56px"><span style="font-size:22px">💧</span>${barras(c ? c.agua + 1 : 0, "#3aa0ff")}</div>`;
+  const pausado = r.estado === 2;
+  $("lzBotoes").innerHTML = `<button class="bigbt toque" style="background:${pausado ? "linear-gradient(#ffe08a,#e8b13a)" : "linear-gradient(#f4f6f8,#cfd6dd)"}" onclick="roboPausar()">
+      <svg width="64" height="64" viewBox="0 0 64 64"><circle cx="32" cy="32" r="26" fill="none" stroke="#141414" stroke-width="5"/>${pausado ? '<path d="M26 20 L46 32 L26 44 Z" fill="#2fd16b" stroke="#141414" stroke-width="3" stroke-linejoin="round"/>' : '<rect x="22" y="20" width="7" height="24" rx="2" fill="#141414"/><rect x="35" y="20" width="7" height="24" rx="2" fill="#141414"/>'}</svg></button>
+    <button class="bigbt toque" style="background:linear-gradient(#b5ec8e,#78c95a)" onclick="roboBase()">
+      <svg width="64" height="64" viewBox="0 0 64 64"><path d="M32 8 L58 32 H50 V56 H14 V32 H6 Z" fill="#fff" stroke="#141414" stroke-width="4" stroke-linejoin="round"/><path d="M35 24 L26 38 H32 L29 50 L40 34 H34 Z" fill="#2faa5a" stroke="#141414" stroke-width="2.5" stroke-linejoin="round"/></svg></button>`;
+}
+async function roboPausar() {
+  const at = ler("roboAtivo", null), pausar = !(D.robo && D.robo.estado === 2);
+  try {
+    let ok;
+    if (pausar) ok = await Xiaomi.acao(2, 2, []);
+    else if (at) ok = await Xiaomi.acao(2, 7, [{ piid: 10, value: COMODOS[at.k].id }]);   // continua: manda o mesmo comodo (nunca a casa toda)
+    else ok = await Xiaomi.acao(2, 1, []);
+    if (ok && at) { if (pausar) at.pausaEm = Date.now(); else if (at.pausaEm) { at.pausado = (at.pausado || 0) + Date.now() - at.pausaEm; at.pausaEm = 0; } guardar("roboAtivo", at); }
+  } catch (e) { log(e.message); }
+  setTimeout(lerRobo, 2000);
+}
 async function roboBase() { try { await Xiaomi.acao(3, 1, []); } catch (e) { log(e.message); } setTimeout(lerRobo, 2000); }
+
+// ---- agenda (fica no painel; o app le e muda pela ponte) ----
+const DIAS_AG = "DSTQQSS";
+function agendaAtual() { return (RP().agenda || []).map(a => ({ ...a })); }
+function desenharAgenda() {
+  const ag = agendaAtual();
+  if (!Casa.chave()) { $("agLista").innerHTML = `<div class="aviso">Falta a chave da casa: em Ajustes, pegue a chave no Wi Fi de casa.</div>`; return; }
+  $("agLista").innerHTML = ag.map((a, i) => `<div class="agItem">
+      <div class="num toque" style="font-size:30px;flex:none;color:${a.on ? "#fff" : "#7d8894"}" onclick="abrirEditor(${i})">${String(a.h).padStart(2, "0")}:${String(a.m).padStart(2, "0")}</div>
+      <img src="img/m_${COMODOS[a.k].k}.png" class="toque" style="width:40px;height:40px;opacity:${a.on ? 1 : .55}" onclick="abrirEditor(${i})">
+      <div class="lin toque" style="gap:2px;flex:1;min-width:0" onclick="abrirEditor(${i})">${[...DIAS_AG].map((d, k) => `<span class="dia diaP${k === 0 || k === 6 ? " fds" : ""}${a.dias & (1 << k) ? " on" : ""}">${d}</span>`).join("")}</div>
+      <div class="chave toque${a.on ? " on" : ""}" onclick="agAlternar(${i})"></div></div>`).join("") +
+    (ag.length < 4 ? `<div class="agMais toque" onclick="abrirEditor(-1)">+</div>` : "");
+}
+async function gravarAgenda(ag) {   // manda a agenda nova para o painel (a mais nova ganha)
+  let atual = {}; try { atual = (await Casa.tudo()).robo || {}; } catch (e) {}
+  const novo = { ...atual, agenda: ag.sort((a, b) => a.h * 60 + a.m - (b.h * 60 + b.m)), agendaEm: Math.floor(Date.now() / 1000) };
+  const ok = await Casa.set("robo", novo);
+  if (ok) { D.casa = D.casa || {}; D.casa.robo = novo; }
+  return ok;
+}
+async function agAlternar(i) { const ag = agendaAtual(); ag[i].on = ag[i].on ? 0 : 1; await gravarAgenda(ag); desenharAgenda(); }
+let ED = null;
+function abrirEditor(i) { const ag = agendaAtual(); ED = { i, a: i >= 0 ? { ...ag[i] } : { h: 8, m: 0, k: 0, dias: 0b0111110, on: 1 } }; ir("editor"); }
+function desenharEditor() {
+  if (!ED) return; const a = ED.a;
+  $("edTitulo").textContent = ED.i >= 0 ? "Editar horário" : "Novo horário";
+  $("edHora").innerHTML = `<div class="lin" style="justify-content:center;gap:28px"><span class="seta toque" onclick="edMudar('h',1)">⌃</span><span class="seta toque" onclick="edMudar('m',5)">⌃</span></div>
+    <div class="num" style="font-size:64px;text-align:center;line-height:1.1">${String(a.h).padStart(2, "0")}:${String(a.m).padStart(2, "0")}</div>
+    <div class="lin" style="justify-content:center;gap:28px"><span class="seta toque" onclick="edMudar('h',-1)">⌄</span><span class="seta toque" onclick="edMudar('m',-5)">⌄</span></div>`;
+  $("edComodos").innerHTML = COMODOS.map((c, k) => `<img src="img/m_${c.k}.png" class="mini toque${a.k === k ? " sel" : ""}" onclick="ED.a.k=${k};desenharEditor()">`).join("");
+  $("edDias").innerHTML = [...DIAS_AG].map((d, k) => `<span class="dia toque${k === 0 || k === 6 ? " fds" : ""}${a.dias & (1 << k) ? " on" : ""}" onclick="ED.a.dias^=${1 << k};desenharEditor()">${d}</span>`).join("");
+}
+function edMudar(c, d) { const a = ED.a; if (c === "h") a.h = (a.h + d + 24) % 24; else a.m = (a.m + d + 60) % 60; desenharEditor(); }
+async function edSalvar() {
+  if (!ED.a.dias) { $("edDias").style.outline = "2px solid var(--verm)"; setTimeout(() => $("edDias").style.outline = "", 600); return; }
+  const ag = agendaAtual(); ED.a.on = 1; if (ED.i >= 0) ag[ED.i] = ED.a; else ag.push(ED.a);
+  if (await gravarAgenda(ag)) voltar(); else alert("Não consegui gravar: sem internet ou sem a chave da casa.");
+}
+async function edApagar() { const ag = agendaAtual(); if (ED.i >= 0) { ag.splice(ED.i, 1); await gravarAgenda(ag); } voltar(); }
 
 // ---------- caixas ----------
 let calConf = null;
@@ -383,5 +517,6 @@ setInterval(() => { if (pilha.at(-1) === "casa") desenharCasa(); }, 15000);
 setInterval(atualizarCasa, 60000);
 setInterval(() => atualizarSolar(pilha.at(-1) === "solar"), 5 * 60000);
 setInterval(atualizarClima, 30 * 60000);
-setInterval(() => { if (pilha.at(-1) === "robo" || (D.robo && (limpando(D.robo.estado) || D.robo.estado === 3))) lerRobo(); else if (Date.now() - ((D.robo && D.robo.em) || 0) > 120000) lerRobo(); }, 10000);
+setInterval(() => { if (pilha.at(-1) === "limpeza") desenharLimpeza(); }, 1000);
+setInterval(() => { if (pilha.at(-1) === "robo" || pilha.at(-1) === "limpeza" || (D.robo && (limpando(D.robo.estado) || D.robo.estado === 3))) lerRobo(); else if (Date.now() - ((D.robo && D.robo.em) || 0) > 120000) lerRobo(); }, 10000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { atualizarCasa(); atualizarSolar(pilha.at(-1) === "solar"); lerRobo(); } });
