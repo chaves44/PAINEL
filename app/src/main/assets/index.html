@@ -108,9 +108,17 @@ canvas{width:100%;display:block}
 
 <!-- AGENDA -->
 <section class="tela" id="t-agenda">
- <div class="topo"><div class="voltar toque" onclick="voltar()">‹</div><div class="titulo lin" style="gap:10px"><img src="img/agenda_ic.png" style="width:34px;height:34px">Agenda</div></div>
+ <div class="topo"><div class="voltar toque" onclick="voltar()">‹</div><div class="titulo lin" style="gap:10px"><img src="img/agenda_ic.png" style="width:34px;height:34px">Agenda</div><span class="pill toque" onclick="ir('histrobo')">histórico ›</span></div>
+ <div id="agSync"></div>
  <div id="agLista" class="cresce" style="gap:8px"></div>
  <div class="dica" id="agDica">Os horários ficam no painel, que manda o robô limpar na hora certa. Mudanças feitas aqui chegam ao painel em até 3 min.</div>
+</section>
+
+<!-- HISTORICO DO ROBO -->
+<section class="tela" id="t-histrobo">
+ <div class="topo"><div class="voltar toque" onclick="voltar()">‹</div><div class="titulo">Histórico do robô</div></div>
+ <div id="hrLista" class="cresce" style="gap:6px;overflow:hidden"></div>
+ <div class="dica">O painel registra as limpezas que ele manda, as da agenda (inclusive quando o robô não respondeu) e as feitas pelo app ou pelo Mi Home. Ficam as 20 últimas.</div>
 </section>
 
 <!-- EDITOR DE HORARIO -->

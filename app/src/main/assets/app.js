@@ -20,7 +20,7 @@ window.voltar = () => { if (pilha.length <= 1) return false; pilha.pop(); mostra
 function mostrar(t) {
   document.querySelectorAll(".tela").forEach(s => s.classList.toggle("ativa", s.id === "t-" + t));
   window.scrollTo(0, 0);
-  ({ casa: desenharCasa, robo: abrirRobo, limpeza: desenharLimpeza, agenda: () => { desenharAgenda(); atualizarCasa().then(() => pilha.at(-1) === "agenda" && desenharAgenda()); }, editor: desenharEditor, caixas: desenharCaixas, solar: abrirSolar, hist: () => abrirHist(), consumo: desenharConsumo, compara: desenharCompara, pago: desenharPago, ajustes: desenharAjustes })[t]?.();
+  ({ casa: desenharCasa, robo: abrirRobo, limpeza: desenharLimpeza, agenda: () => { desenharAgenda(); atualizarCasa().then(() => pilha.at(-1) === "agenda" && desenharAgenda()); }, editor: desenharEditor, histrobo: () => { desenharHistRobo(); atualizarCasa().then(() => pilha.at(-1) === "histrobo" && desenharHistRobo()); }, caixas: desenharCaixas, solar: abrirSolar, hist: () => abrirHist(), consumo: desenharConsumo, compara: desenharCompara, pago: desenharPago, ajustes: desenharAjustes })[t]?.();
 }
 
 // ---------- graficos ----------
@@ -270,9 +270,33 @@ async function roboBase() { try { await Xiaomi.acao(3, 1, []); } catch (e) { log
 // ---- agenda (fica no painel; o app le e muda pela ponte) ----
 const DIAS_AG = "DSTQQSS";
 function agendaAtual() { return (RP().agenda || []).map(a => ({ ...a })); }
+function hhmm(seg) { const d = new Date(seg * 1000); return String(d.getDate()).padStart(2, "0") + "/" + String(d.getMonth() + 1).padStart(2, "0") + " " + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); }
+function desenharSync() {   // mostra se o painel ja pegou a agenda e se ele esta vivo
+  const r = RP(), agora = Date.now() / 1000;
+  let h = "";
+  if (!r.painelEm) h = `<div class="aviso">O painel ainda não confirmou nada pela internet. Ele precisa estar com a versão nova gravada.</div>`;
+  else if (agora - r.painelEm > 40 * 60) h = `<div class="aviso erro">O painel não aparece há ${Math.round((agora - r.painelEm) / 60)} min: está desligado ou sem internet? Sem ele, a agenda não dispara.</div>`;
+  else if (r.agendaEm && r.painelEm < r.agendaEm) h = `<div class="aviso">Agenda enviada. Esperando o painel buscar (até 3 min).</div>`;
+  else h = `<div class="dica verde">✓ O painel está com esta agenda (conferiu às ${hhmm(r.painelEm).slice(6)}).</div>`;
+  $("agSync").innerHTML = h;
+}
+function desenharHistRobo() {
+  const hs = RP().hist || [];
+  if (!hs.length) { $("hrLista").innerHTML = `<div class="fraco" style="text-align:center;margin-top:30px">Nenhuma limpeza registrada ainda.</div>`; return; }
+  $("hrLista").innerHTML = hs.slice(0, 9).map(r => {
+    const c = COMODOS[r.k], org = r.o === 1 ? "agenda" : r.o === 0 ? "painel" : "app ou Mi Home";
+    const res = r.r === 1 ? `<span class="verm">robô não respondeu</span>` : r.r === 2 ? `<span class="lar">parou · ${Math.round(r.s / 60)} min</span>` : `<span class="verde">${Math.round(r.s / 60)} min${r.a ? " · " + r.a + " m²" : ""}</span>`;
+    return `<div class="agItem" style="padding:8px 12px"><span class="num" style="font-size:14px;flex:none">${hhmm(r.q)}</span>
+      ${c ? `<img src="img/m_${c.k}.png" style="width:34px;height:34px">` : `<span style="width:34px;height:34px;border-radius:50%;background:var(--cartao2);display:grid;place-items:center" class="fraco">?</span>`}
+      <div style="flex:1;min-width:0"><b style="font-size:14px">${c ? c.nome : "Limpeza"}</b><div class="fraco" style="font-size:12px">${org}</div></div>
+      <div class="num" style="font-size:13px;text-align:right">${res}</div></div>`; }).join("");
+}
 function desenharAgenda() {
+  desenharSync();
   const ag = agendaAtual();
   if (!Casa.chave()) { $("agLista").innerHTML = `<div class="aviso">Falta a chave da casa: em Ajustes, pegue a chave no Wi Fi de casa.</div>`; return; }
+  // so deixa mexer depois de ler a agenda que esta no painel (senao um horario novo apagaria os outros)
+  if (!D.casa) { $("agLista").innerHTML = `<div class="fraco" style="text-align:center;margin-top:30px">Lendo a agenda do painel...</div>`; return; }
   $("agLista").innerHTML = ag.map((a, i) => `<div class="agItem">
       <div class="num toque" style="font-size:30px;flex:none;color:${a.on ? "#fff" : "#7d8894"}" onclick="abrirEditor(${i})">${String(a.h).padStart(2, "0")}:${String(a.m).padStart(2, "0")}</div>
       <img src="img/m_${COMODOS[a.k].k}.png" class="toque" style="width:40px;height:40px;opacity:${a.on ? 1 : .55}" onclick="abrirEditor(${i})">
@@ -281,7 +305,8 @@ function desenharAgenda() {
     (ag.length < 4 ? `<div class="agMais toque" onclick="abrirEditor(-1)">+</div>` : "");
 }
 async function gravarAgenda(ag) {   // manda a agenda nova para o painel (a mais nova ganha)
-  let atual = {}; try { atual = (await Casa.tudo()).robo || {}; } catch (e) {}
+  let atual = null; try { atual = (await Casa.tudo()).robo || {}; } catch (e) {}
+  if (!atual) return false;   // sem ler o que esta na ponte, nao grava (evita apagar horarios)
   const novo = { ...atual, agenda: ag.sort((a, b) => a.h * 60 + a.m - (b.h * 60 + b.m)), agendaEm: Math.floor(Date.now() / 1000) };
   const ok = await Casa.set("robo", novo);
   if (ok) { D.casa = D.casa || {}; D.casa.robo = novo; }
