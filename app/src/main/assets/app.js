@@ -735,6 +735,31 @@ async function diagRobo() {
     mostra(); }
 }
 
+// teste: grava um horario DESLIGADO na agenda do proprio robo, le de volta e apaga (para descobrir o formato)
+async function testeAgendaRobo() {
+  const box = $("diagRobo"); box.style.display = ""; const out = []; const mostra = () => { box.textContent = out.join("\n\n"); };
+  if (!Xiaomi.logado()) { out.push("Entre na conta Xiaomi primeiro."); return mostra(); }
+  const act = async (aiid, ins) => { try { const j = await Xiaomi.api("/miotspec/action", { params: { did: Xiaomi.s.did, siid: 8, aiid, in: ins } }); return JSON.stringify(j.result || j); } catch (e) { return "erro: " + e.message; } };
+  let p = {}; try { p = await Xiaomi.props([[7, 20], [7, 33], [12, 6], [8, 14]]); } catch (e) {}
+  out.push("PROPS: " + JSON.stringify(p)); mostra();
+  const id = Date.now(), tz = p["7.20"] ?? p["12.6"] ?? -10800, mapa = p["7.33"] || 0;
+  const base = { 1: id, 2: 0, 3: 1, 4: 23, 5: 7, 6: 1, 11: mapa, 14: tz, 12: 0, 16: "" };
+  const ordem1 = [1, 2, 3, 4, 5, 6, 11, 14, 12, 16];
+  out.push("ADD (8.1) com piid: " + await act(1, ordem1.map(k => ({ piid: k, value: base[k] })))); mostra();
+  let lido = await act(3, []); out.push("GET depois: " + lido); mostra();
+  if (!lido.includes(String(id))) {
+    out.push("ADD (8.1) so valores: " + await act(1, ordem1.map(k => base[k]))); mostra();
+    lido = await act(3, []); out.push("GET depois: " + lido); mostra();
+  }
+  if (!lido.includes(String(id))) {
+    const o4 = [1, 2, 3, 4, 5, 6, 11, 12, 14, 16, 17, 19], b4 = { ...base, 17: 0, 19: 1 };
+    out.push("ADD-II (8.4): " + await act(4, o4.map(k => ({ piid: k, value: b4[k] })))); mostra();
+    lido = await act(3, []); out.push("GET depois: " + lido); mostra();
+  }
+  out.push("DEL (8.2): " + await act(2, [{ piid: 1, value: id }])); mostra();
+  out.push("GET final: " + await act(3, [])); mostra();
+}
+
 // ---------- ajustes ----------
 function desenharAjustes() {
   $("chaveEstado").innerHTML = Casa.chave() ? `<span class="verde">● chave guardada</span>` : `<span class="lar">● sem chave: caixas e contas não aparecem</span>`;
