@@ -207,6 +207,8 @@ canvas{width:100%;display:block}
   <div class="dica" style="margin-top:8px">Com o celular no Wi Fi de casa, o painel entrega a chave sozinho. Só precisa fazer uma vez.</div></div>
  <div class="cartao"><div class="rot">Solar (login do SmartClient)</div><div id="solLogin" style="margin-top:8px"></div></div>
  <div class="cartao"><div class="rot">Robô (conta Xiaomi do Mi Home)</div><div id="xmLogin" style="margin-top:8px"></div></div>
+ <button class="botao" onclick="diagRobo()">Ler a agenda e o histórico guardados no robô</button>
+ <div class="cartao" id="diagRobo" style="display:none;font:12px ui-monospace,monospace;white-space:pre-wrap;word-break:break-all;max-height:40vh;overflow:auto;user-select:text"></div>
  <div class="cartao cresce"><div class="ent"><span class="rot">Registro</span><span class="azul toque" onclick="document.getElementById('log').textContent=LOG.join('\n')">atualizar</span></div><div id="log"></div></div>
 </section>
 

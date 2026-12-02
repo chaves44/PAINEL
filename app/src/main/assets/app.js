@@ -718,6 +718,23 @@ function desenharPago() {
   $("pgMes").innerHTML = html;
 }
 
+// ---------- diagnostico: o que o proprio robo guarda (agenda do Mi Home e limpezas na nuvem Xiaomi) ----------
+async function diagRobo() {
+  const box = $("diagRobo"); box.style.display = ""; const out = [];
+  const mostra = () => { box.textContent = out.join("\n\n"); };
+  if (!Xiaomi.logado()) { out.push("Entre na conta Xiaomi primeiro."); return mostra(); }
+  out.push("modelo: " + (Xiaomi.s.modelo || "?")); mostra();
+  try { const j = await Xiaomi.api("/miotspec/action", { params: { did: Xiaomi.s.did, siid: 8, aiid: 3, in: [] } }); out.push("AGENDA (8.3): " + JSON.stringify(j.result || j)); } catch (e) { out.push("AGENDA erro: " + e.message); }
+  mostra();
+  try { const p = await Xiaomi.props([[8, 15], [8, 18], [12, 1], [12, 2], [12, 4]]); out.push("PROPS: " + JSON.stringify(p)); } catch (e) { out.push("PROPS erro: " + e.message); }
+  mostra();
+  const agora = Math.floor(Date.now() / 1000);
+  for (const key of ["7.1", "7.10", "7.2"]) {
+    try { const j = await Xiaomi.api("/user/get_user_device_data", { did: Xiaomi.s.did, key, type: "event", time_start: agora - 30 * 86400, time_end: agora, limit: 5 });
+      out.push("LIMPEZAS " + key + ": " + JSON.stringify(j.result || j).slice(0, 1500)); } catch (e) { out.push("LIMPEZAS " + key + " erro: " + e.message); }
+    mostra(); }
+}
+
 // ---------- ajustes ----------
 function desenharAjustes() {
   $("chaveEstado").innerHTML = Casa.chave() ? `<span class="verde">● chave guardada</span>` : `<span class="lar">● sem chave: caixas e contas não aparecem</span>`;
