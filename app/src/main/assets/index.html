@@ -164,10 +164,11 @@ canvas{width:100%;display:block}
 
 <!-- HISTORICO -->
 <section class="tela" id="t-hist">
- <div class="topo"><div class="voltar toque" onclick="voltar()">‹</div><div style="flex:1"><div class="titulo" id="histTitulo">Geração por mês</div><div class="cinza" style="font-size:13px" id="histData"></div></div>
-  <span id="histNav" class="lin" style="gap:8px"><button class="voltar toque" style="border:0;color:var(--texto);font-size:20px" aria-label="Dia anterior" onclick="histDia(-1)">‹</button><button class="voltar toque" id="histProx" style="border:0;color:var(--texto);font-size:20px" aria-label="Próximo dia" onclick="histDia(1)">›</button></span></div>
+ <div class="topo"><div class="voltar toque" onclick="voltar()">‹</div><div style="flex:1;min-width:0"><div class="titulo" id="histTitulo">Geração</div><div class="cinza" style="font-size:13px" id="histData"></div></div>
+  <span id="histNav" class="lin" style="gap:8px"><button class="voltar toque" style="border:0;color:var(--texto);font-size:20px" aria-label="Anterior" id="histAnt" onclick="histPasso(-1)">‹</button><button class="voltar toque" id="histProx" style="border:0;color:var(--texto);font-size:20px" aria-label="Seguinte" onclick="histPasso(1)">›</button></span></div>
+ <div class="grade3" id="histAbas" style="background:var(--cartao);border-radius:999px;padding:4px;gap:4px"></div>
  <div id="histLeitura"></div>
- <div class="cartao"><div class="ent"><span class="rot" id="histSub"></span><span class="num cinza" style="font-size:13px" id="histTot"></span></div><canvas id="histCanvas" data-prop=".72" style="touch-action:none"></canvas>
+ <div class="cartao"><div class="ent"><span class="rot" id="histSub" style="text-transform:none;letter-spacing:0"></span><span class="num cinza" style="font-size:13px;white-space:nowrap" id="histTot"></span></div><canvas id="histCanvas" data-prop=".72" style="touch-action:none"></canvas>
   <div id="histHorasBox"><div class="ent" style="margin-top:6px"><span class="rot" style="font-size:11px;white-space:nowrap">Energia por hora</span><span class="num cinza" style="font-size:11px" id="histHoraTxt"></span></div>
   <canvas id="histHoras" height="40" style="height:40px;margin-top:3px"></canvas><div id="histLeg"></div></div></div>
  <div id="histResumo" class="grade2"></div>

@@ -552,28 +552,44 @@ const perdaNuvem = r => { const n = Math.max(0, r.teto - r.real); return nf(n, 1
 
 // ---------- historico (mes > dia > hora) ----------
 const H = { nivel: "mes", ano: null, mes: null, dia: null, vsAno: false, dados: null }, HS = { sel: null };
-function histDia(d) {   // setas da tela do dia: dia anterior ou seguinte
-  const t = new Date(H.ano, H.mes - 1, H.dia + d), iso = t.getFullYear() + "-" + String(t.getMonth() + 1).padStart(2, "0") + "-" + String(t.getDate()).padStart(2, "0");
-  if (iso > hojeIso() || iso < NUVEM_DESDE) return;
-  Object.assign(H, { ano: t.getFullYear(), mes: t.getMonth() + 1, dia: t.getDate(), vsAno: false }); carregarHist();
+const isoDe = (a, m, d) => a + "-" + String(m).padStart(2, "0") + "-" + String(d).padStart(2, "0");
+const MESES_LONGO = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+// abas Ano (meses do ano), Mes (dias do mes) e Dia (curva do dia); as setas andam um ano, um mes ou um dia
+function histAba(nivel) {
+  const t = new Date(); if (!H.ano) H.ano = t.getFullYear(); if (!H.mes) H.mes = t.getMonth() + 1;
+  if (nivel === "hora" && !H.dia) H.dia = H.ano === t.getFullYear() && H.mes === t.getMonth() + 1 ? t.getDate() : new Date(H.ano, H.mes, 0).getDate();
+  if (nivel === "hora" && isoDe(H.ano, H.mes, H.dia) > hojeIso()) H.dia = t.getDate();
+  pilhaHist.length = 0; Object.assign(H, { nivel, vsAno: false }); carregarHist();
 }
-function abrirHistHoje() { const t = new Date(); Object.assign(H, { nivel: "hora", ano: t.getFullYear(), mes: t.getMonth() + 1, dia: t.getDate(), vsAno: false }); pilha.push("hist"); mostrarSo("hist"); carregarHist(); }
+function histPasso(d) {
+  const t = new Date();
+  if (H.nivel === "mes") { const a = H.ano + d; if (a > t.getFullYear() || a < +NUVEM_DESDE.slice(0, 4)) return; H.ano = a; }
+  else if (H.nivel === "dia") { const x = new Date(H.ano, H.mes - 1 + d, 1), k = isoDe(x.getFullYear(), x.getMonth() + 1, 1);
+    if (k > hojeIso() || k.slice(0, 7) < NUVEM_DESDE.slice(0, 7)) return; H.ano = x.getFullYear(); H.mes = x.getMonth() + 1; }
+  else { const x = new Date(H.ano, H.mes - 1, H.dia + d), k = isoDe(x.getFullYear(), x.getMonth() + 1, x.getDate());
+    if (k > hojeIso() || k < NUVEM_DESDE) return; Object.assign(H, { ano: x.getFullYear(), mes: x.getMonth() + 1, dia: x.getDate(), vsAno: false }); }
+  carregarHist();
+}
+function abrirHistHoje() { const t = new Date(); Object.assign(H, { nivel: "hora", ano: t.getFullYear(), mes: t.getMonth() + 1, dia: t.getDate(), vsAno: false }); pilhaHist.length = 0; pilha.push("hist"); mostrarSo("hist"); carregarHist(); }
 function mostrarSo(t) { document.querySelectorAll(".tela").forEach(s => s.classList.toggle("ativa", s.id === "t-" + t)); }
-function abrirHist() { pilhaHist.length = 0; Object.assign(H, { nivel: "mes" }); carregarHist(); }
+function abrirHist() { const t = new Date(); pilhaHist.length = 0; Object.assign(H, { nivel: "dia", ano: t.getFullYear(), mes: t.getMonth() + 1, dia: null }); carregarHist(); }   // o quadro MÊS abre os dias do mês
 async function carregarHist() {
-  const ehHora = H.nivel === "hora";
-  $("histTitulo").textContent = H.nivel === "mes" ? "Geração por mês" : H.nivel === "dia" ? MESES[H.mes - 1] + "/" + String(H.ano).slice(2) + " por dia" : "Geração";
-  if (ehHora) { const dt = new Date(H.ano, H.mes - 1, H.dia), iso = dt.getFullYear() + "-" + String(H.mes).padStart(2, "0") + "-" + String(H.dia).padStart(2, "0");
-    const nome = iso === hojeIso() ? "hoje" : iso === hojeIso(-1) ? "ontem" : ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"][dt.getDay()];
-    $("histData").textContent = nome + ", " + H.dia + "/" + H.mes + "/" + H.ano; $("histProx").style.opacity = iso >= hojeIso() ? .3 : 1; }
-  else $("histData").textContent = "";
-  $("histNav").style.display = ehHora ? "" : "none"; $("histHorasBox").style.display = ehHora ? "" : "none";
+  const ehHora = H.nivel === "hora", t = new Date();
+  $("histAbas").innerHTML = [["mes", "Ano"], ["dia", "Mês"], ["hora", "Dia"]].map(([n, r]) => `<span class="toque" onclick="histAba('${n}')" style="text-align:center;padding:9px 0;border-radius:999px;font-weight:700;font-size:14px;${H.nivel === n ? "background:var(--sol);color:#141414" : "color:var(--cinza)"}">${r}</span>`).join("");
+  $("histTitulo").textContent = "Geração";
+  let rot, prox;
+  let ant;
+  if (H.nivel === "mes") { rot = String(H.ano); prox = H.ano < t.getFullYear(); ant = H.ano > +NUVEM_DESDE.slice(0, 4); }
+  else if (H.nivel === "dia") { rot = MESES_LONGO[H.mes - 1] + " de " + H.ano; prox = isoDe(H.ano, H.mes, 1).slice(0, 7) < hojeIso().slice(0, 7); ant = isoDe(H.ano, H.mes, 1).slice(0, 7) > NUVEM_DESDE.slice(0, 7); }
+  else { const dt = new Date(H.ano, H.mes - 1, H.dia), iso = isoDe(H.ano, H.mes, H.dia);
+    ant = iso > NUVEM_DESDE; rot = (iso === hojeIso() ? "hoje" : iso === hojeIso(-1) ? "ontem" : ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"][dt.getDay()]) + ", " + H.dia + "/" + H.mes + "/" + H.ano; prox = iso < hojeIso(); }
+  $("histData").textContent = rot; $("histProx").style.opacity = prox ? 1 : .3; $("histAnt").style.opacity = ant ? 1 : .3; $("histHorasBox").style.display = ehHora ? "" : "none";
   $("histLeitura").innerHTML = ""; $("histResumo").innerHTML = ""; HS.sel = null;
   $("histSub").textContent = "buscando na nuvem..."; $("histTot").textContent = ""; tela($("histCanvas"));
   try {
-    if (H.nivel === "mes") { const t = new Date(), A = t.getFullYear(); const a1 = await Solar.meses(A), a0 = await Solar.meses(A - 1);
-      H.dados = []; for (let j = 0; j < 12; j++) { let m = t.getMonth() - 11 + j, a = A; if (m < 0) { m += 12; a--; } const k = a + "-" + String(m + 1).padStart(2, "0"); let v = k < NUVEM_DESDE.slice(0, 7) ? null : (a === A ? a1 : a0)[m], conta = false;
-        H.dados.push({ rot: MESES[m], ano: a, mes: m + 1, v, conta }); } }
+    if (H.nivel === "mes") { const a1 = await Solar.meses(H.ano);
+      H.dados = []; for (let m = 0; m < 12; m++) { const k = H.ano + "-" + String(m + 1).padStart(2, "0"); const v = k < NUVEM_DESDE.slice(0, 7) || k > hojeIso().slice(0, 7) ? null : a1[m];
+        H.dados.push({ rot: MESES[m], ano: H.ano, mes: m + 1, v }); } }
     else if (H.nivel === "dia") { const d = await Solar.dias(H.ano, H.mes); const n = new Date(H.ano, H.mes, 0).getDate(); H.dados = d.slice(0, n).map((v, i) => ({ rot: String(i + 1), dia: i + 1, v })); }
     else { const iso = H.ano + "-" + String(H.mes).padStart(2, "0") + "-" + String(H.dia).padStart(2, "0"); H.dados = await Solar.curva(iso);
       H.ant = H.vsAno ? await Solar.curva((H.ano - 1) + iso.slice(4)) : null; }
@@ -612,15 +628,15 @@ function desenharHist() {
   const { g, w, h } = tela(c); const x0 = 40, x1 = w - 4, yb = h - 24, HH = h - 50;
   const vs = H.dados.map(d => d.v || 0); const esc = escala(Math.max(...vs, 1)); eixoY(g, x0, x1, yb, HH, esc, "kWh");
   const bw = (x1 - x0) / H.dados.length;
-  const agora = new Date(), dest = H.nivel === "mes" ? H.dados.length - 1 : (H.ano === agora.getFullYear() && H.mes === agora.getMonth() + 1 ? agora.getDate() - 1 : -1);
+  const agora = new Date(), dest = H.nivel === "mes" ? (H.ano === agora.getFullYear() ? agora.getMonth() : -1) : (H.ano === agora.getFullYear() && H.mes === agora.getMonth() + 1 ? agora.getDate() - 1 : -1);
   H.dados.forEach((d, i) => { const hh = Math.max(2, (d.v || 0) / esc.topo * HH), bx = x0 + i * bw + bw * 0.14, bww = Math.max(2, bw * 0.72);
     if (d.v > 0) barra(g, bx, yb - hh, bww, hh, COR.sol, dest < 0 || i === dest);
     if (H.nivel === "mes" && d.v > 0) { g.fillStyle = COR.cinza; g.textAlign = "center"; g.textBaseline = "bottom"; g.font = "600 11px system-ui"; g.fillText(nf(d.v), bx + bww / 2, yb - hh - 2); g.font = "600 12px system-ui"; }
     if (H.nivel === "mes" || (i + 1) % 5 === 0 || i === 0) { g.fillStyle = COR.fraco; g.textAlign = "center"; g.textBaseline = "top"; g.fillText(d.rot, x0 + i * bw + bw / 2, yb + 6); } });
   const tot = vs.reduce((a, b) => a + b, 0); $("histTot").textContent = nf(tot) + " kWh";
   const com = vs.filter(v => v > 0).length;
-  $("histSub").textContent = H.nivel === "mes" ? "medido pelo inversor" : "média " + nf(tot / Math.max(1, com), 1) + " kWh por dia" + (com < 5 ? " em " + com + (com === 1 ? " dia" : " dias") : "");
-  $("histExtra").innerHTML = ""; $("histDica").textContent = H.nivel === "mes" ? "Só a geração medida pelo inversor. A nuvem do SmartClient guarda os dados desde " + NUVEM_DESDE.split("-").reverse().join("/") + (D.sol && D.sol.total ? "; no total, o inversor já gerou " + nf(D.sol.total) + " kWh." : ".") + " Toque num mês para ver os dias." : com ? "Toque num dia para ver as horas." : "Sem dados: a nuvem do SmartClient guarda a geração desde " + NUVEM_DESDE.split("-").reverse().join("/") + ".";
+  $("histSub").textContent = H.nivel === "mes" ? "por mês · média " + nf(tot / Math.max(1, com), 0) + " kWh por mês" : "por dia · média " + nf(tot / Math.max(1, com), 1) + " kWh por dia" + (com < 5 ? " em " + com + (com === 1 ? " dia" : " dias") : "");
+  $("histExtra").innerHTML = ""; $("histDica").textContent = H.nivel === "mes" ? "Só a geração medida pelo inversor. A nuvem do SmartClient guarda os dados desde " + NUVEM_DESDE.split("-").reverse().join("/") + (D.sol && D.sol.total ? "; no total, o inversor já gerou " + nf(D.sol.total) + " kWh." : ".") + " Toque num mês para ver os dias dele." : com ? "Toque num dia para ver as horas." : "Sem dados: a nuvem do SmartClient guarda a geração desde " + NUVEM_DESDE.split("-").reverse().join("/") + ".";
   c.onclick = ev => { const r = c.getBoundingClientRect(); const i = Math.floor((ev.clientX - r.left - x0) / bw); const d = H.dados[i]; if (!d) return;
     if (H.nivel === "mes") Object.assign(H, { nivel: "dia", ano: d.ano, mes: d.mes }); else Object.assign(H, { nivel: "hora", dia: d.dia, vsAno: false });
     pilhaHist.push(1); carregarHist(); };
