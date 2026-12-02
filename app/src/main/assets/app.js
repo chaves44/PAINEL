@@ -49,26 +49,53 @@ function barra(g, x, y, w, h, cor, acesa) { g.globalAlpha = acesa ? 1 : 0.55; g.
 
 // ---------- sol: posicao no ceu e curva de ceu limpo do SITIO ----------
 const SITIO_LAT = -3.56, SITIO_LON = -41.09;
-function alturaSol(ms, lat = SITIO_LAT, lon = SITIO_LON) {   // graus acima do horizonte (formulas do NOAA, erro de minutos)
+function posSol(ms, lat = SITIO_LAT, lon = SITIO_LON) {   // altura e azimute do sol em graus (formulas do NOAA, erro de minutos); azimute: 0 norte, 90 leste, 270 oeste
   const r = Math.PI / 180, n = ms / 86400000 - 10957.5;
   const L = (280.46 + 0.9856474 * n) % 360, gm = (357.528 + 0.9856003 * n) * r;
   const lam = (L + 1.915 * Math.sin(gm) + 0.02 * Math.sin(2 * gm)) * r, eps = (23.439 - 4e-7 * n) * r;
   const dec = Math.asin(Math.sin(eps) * Math.sin(lam)), ra = Math.atan2(Math.cos(eps) * Math.sin(lam), Math.cos(lam)) / r;
-  const gmst = (280.46061837 + 360.98564736629 * n) % 360, ha = (gmst + lon - ra) * r;
-  return Math.asin(Math.sin(lat * r) * Math.sin(dec) + Math.cos(lat * r) * Math.cos(dec) * Math.cos(ha)) / r;
+  const gmst = (280.46061837 + 360.98564736629 * n) % 360, ha = (gmst + lon - ra) * r, la = lat * r;
+  const alt = Math.asin(Math.sin(la) * Math.sin(dec) + Math.cos(la) * Math.cos(dec) * Math.cos(ha));
+  const az = (Math.atan2(Math.sin(ha), Math.cos(ha) * Math.sin(la) - Math.tan(dec) * Math.cos(la)) / r + 180) % 360;
+  return { alt: alt / r, az };
 }
-// o que as placas dariam com o ceu todo limpo, a cada 5 min (kW); k aprende com os melhores dias
-function ceuLimpo(iso) {
-  const ini = new Date(iso + "T00:00:00-03:00").getTime(), k = ler("solK", SOL_KWP * 0.9 / 1000), out = [];
-  for (let i = 0; i < 288; i++) { const cz = Math.sin(alturaSol(ini + (i * 5 + 2.5) * 60000) * Math.PI / 180);
-    out.push(cz > 0.02 ? k * 1098 * cz * Math.exp(-0.057 / cz) : 0); }
-  return out;
+const alturaSol = (ms) => posSol(ms).alt;
+// luz de ceu limpo no plano das placas (W/m2): direta pelo angulo com a placa + difusa do ceu
+function luzPlaca(p, cfg) {
+  const r = Math.PI / 180, cz = Math.sin(p.alt * r); if (cz <= 0.02) return 0;
+  const ghi = 1098 * cz * Math.exp(-0.057 / cz), dhi = 0.15 * ghi, dni = (ghi - dhi) / cz, t = cfg.tilt * r;
+  const ci = cz * Math.cos(t) + Math.cos(p.alt * r) * Math.sin(t) * Math.cos((p.az - cfg.az) * r);
+  return dni * Math.max(0, ci) + dhi * (1 + Math.cos(t)) / 2;
 }
-function aprenderCeu(iso, curva) {   // em dia bom, os trechos de sol aberto mostram quanto as placas rendem de verdade
-  if (!curva) return; const ini = new Date(iso + "T00:00:00-03:00").getTime(), rs = [];
-  curva.forEach((v, i) => { if (v == null || v <= 0) return; const cz = Math.sin(alturaSol(ini + (i * 5 + 2.5) * 60000) * Math.PI / 180); if (cz > 0.5) rs.push(v / (1098 * cz * Math.exp(-0.057 / cz))); });
-  if (rs.length < 24) return; rs.sort((a, b) => a - b); const k = rs[Math.floor(rs.length * 0.75)];   // tira os picos de borda de nuvem
-  const atual = ler("solK", SOL_KWP * 0.9 / 1000); if (k > atual * 1.01 && k < SOL_KWP * 1.1 / 1000) guardar("solK", k);
+// posicoes possiveis das placas: o app descobre qual e pelas curvas dos dias de sol
+const CFG_PLACAS = [{ nome: "quase deitadas", tilt: 0, az: 0 }, { nome: "viradas para o leste", tilt: 15, az: 90 }, { nome: "viradas para o oeste", tilt: 15, az: 270 },
+  { nome: "bem viradas para o leste", tilt: 25, az: 90 }, { nome: "bem viradas para o oeste", tilt: 25, az: 270 }];   // norte e sul quase nao mudam o formato da curva aqui perto do equador: nao da para separar de "deitadas"
+function cfgPlacas() {   // so troca de "deitadas" quando outra posicao encaixa bem melhor
+  const e = ler("solErros", null); if (!e || e.length !== CFG_PLACAS.length) return CFG_PLACAS[0];
+  let m = 0; e.forEach((v, i) => { if (v < e[m]) m = i; }); return e[m] < 0.7 * e[0] ? CFG_PLACAS[m] : CFG_PLACAS[0]; }
+function luzDia(iso, cfg) { const ini = new Date(iso + "T00:00:00-03:00").getTime(), out = [];
+  for (let i = 0; i < 288; i++) out.push(luzPlaca(posSol(ini + (i * 5 + 2.5) * 60000), cfg)); return out; }
+// o que as placas dariam com o ceu todo limpo, a cada 5 min (kW)
+function ceuLimpo(iso) { const k = ler("solK", SOL_KWP * 0.9 / 1000); return luzDia(iso, cfgPlacas()).map(v => k * v); }
+function aprenderCeu(iso, curva) {   // em dia de sol, o teto da curva mostra quanto as placas rendem e para onde estao viradas
+  if (!curva) return;
+  const feitos = ler("solDias", []); const novoDia = !feitos.includes(iso);
+  let erros = ler("solErros", null); if (!erros || erros.length !== CFG_PLACAS.length) erros = CFG_PLACAS.map(() => 0);
+  let melhorK = null;
+  CFG_PLACAS.forEach((cfg, c) => {
+    const luz = luzDia(iso, cfg), rs = [];
+    curva.forEach((v, i) => { if (v > 0 && luz[i] > 400) rs.push(v / luz[i]); });
+    if (rs.length < 24) return; rs.sort((a, b) => a - b); const k = rs[Math.floor(rs.length * 0.75)];   // tira os picos de borda de nuvem
+    if (c === CFG_PLACAS.indexOf(cfgPlacas())) melhorK = k;
+    // teto de cada hora (o 2o maior valor) contra o modelo: a posicao certa encaixa de manha e de tarde
+    let err = 0, n = 0;
+    for (let h = 6; h < 18; h++) { const vs = curva.slice(h * 12, h * 12 + 12).filter(v => v != null).sort((a, b) => b - a); if (vs.length < 6) continue;
+      const teto = vs[1], mod = k * luz[h * 12 + 6]; if (mod < 0.3 || teto < 0.85 * mod) continue;   // hora nublada nao conta
+      err += ((teto - mod) / (k * 1000)) ** 2; n++; }
+    if (novoDia && n >= 4) erros[c] += err / n;
+  });
+  if (novoDia && curva.filter(v => v != null).length > 200) { feitos.push(iso); guardar("solDias", feitos.slice(-60)); guardar("solErros", erros); }
+  const atual = ler("solK", SOL_KWP * 0.9 / 1000); if (melhorK && melhorK > atual * 1.01 && melhorK < SOL_KWP * 1.1 / 1000) guardar("solK", melhorK);
 }
 function horaSol(iso) {   // nascer, sol a pino e por do sol (minutos do dia)
   const ini = new Date(iso + "T00:00:00-03:00").getTime(); let nasce = null, poe = null, pino = 0, mx = -90;
@@ -462,7 +489,7 @@ function desenharSolar() {
   const ct = D.casa && D.casa.contas; const exc = ct ? ct.casas.reduce((a, c) => a + c.saldo, 0) : null;
   $("solExc").innerHTML = exc == null ? "--" : nf(exc) + `<span class="uni">kWh</span>`;
   $("solExcR").textContent = exc == null ? "" : "≈ R$ " + nf(exc * (ct.valorCredito || 0.6)) + " ›";
-  aprenderCeu(hojeIso(), D.curvaHoje); $("solCeu").innerHTML = desenharCurva($("curva"), D.curvaHoje, null, "kW", COR.sol, hojeIso(), true);
+  if (D.curvaOntem) aprenderCeu(hojeIso(-1), D.curvaOntem); aprenderCeu(hojeIso(), D.curvaHoje); $("solCeu").innerHTML = desenharCurva($("curva"), D.curvaHoje, null, "kW", COR.sol, hojeIso(), true);
   if (D.curvaHoje) { let mx = 0, km = 0; D.curvaHoje.forEach((v, i) => { if (v > mx) { mx = v; km = i; } }); $("solPico").textContent = mx > 0 ? "pico " + nf(mx, 1) + " kW às " + Math.floor(km / 12) + ":" + String(km % 12 * 5).padStart(2, "0") : ""; }
 }
 // curva do dia no estilo do painel, com o ceu limpo e a posicao do sol
@@ -504,6 +531,7 @@ function desenharCurva(c, curva, ant, uni, cor, iso, hoje) {
     <span class="lin" style="gap:5px"><i style="width:16px;height:3px;border-radius:2px;background:${cor}"></i><span class="cinza">média 30 min</span></span>
     <span class="lin" style="gap:5px"><i style="width:16px;border-top:2px dashed rgba(242,244,246,.6)"></i><span class="cinza">céu limpo</span></span>
     <span class="fraco">☀ nasce ${hm(sol.nasce)} · a pino ${hm(sol.pino)} · põe ${hm(sol.poe)}</span></div>
+    <div class="fraco" style="font-size:12px;margin-top:2px">placas ${cfgPlacas().nome}${ler("solDias", []).length < 3 ? " (aprendendo com os dias de sol)" : " (descoberto pelas curvas de " + ler("solDias", []).length + " dias)"}</div>
     <div class="num" style="font-size:12px;margin-top:3px"><span class="cinza">céu limpo daria ${nf(teto, 1)} kWh${hoje ? " até agora" : ""}</span> · <span class="${pct > 25 ? "lar" : "cinza"}">nuvens levaram ${nf(nuvem, 1)} kWh (${pct} %)</span></div>`;
 }
 

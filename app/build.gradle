@@ -6,8 +6,8 @@ android {
         applicationId 'br.com.painel'
         minSdk 26
         targetSdk 34
-        versionCode 19
-        versionName '3.5'
+        versionCode 20
+        versionName '3.6'
     }
     // assinatura fixa (a chave fica no cache privado do GitHub Actions): sem ela cada APK saia com
     // uma chave nova e o Android recusava a atualizacao ("conflito com um pacote ja existente")
