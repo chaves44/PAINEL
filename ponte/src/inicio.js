@@ -2,6 +2,22 @@
 // (história, Bíblia e céu) e futebol. Uma resposta pequena, igual para os dois, guardada 20 min.
 import { BIBLIA, BIBLIA_DIA, pascoa, BIBLIA_PASCOA } from "./biblia.js";
 import { BIBLIA_MAIS, BIBLIA_DIA_MAIS, BIBLIA_PASCOA_MAIS } from "./biblia_mais.js";
+import { BIBLIA_WIKI, BIBLIA_DIA_WIKI, BIBLIA_PASCOA_WIKI } from "./biblia_wiki.js";
+
+// texto de um artigo da Wikipédia em português (procura pelo termo), cortado no fim de uma frase
+async function wiki(termo, max = 1500) {
+  if (!termo) return null;
+  try {
+    const u = "https://pt.wikipedia.org/w/api.php?action=query&format=json&prop=extracts&explaintext=1&exsectionformat=plain&redirects=1"
+      + "&generator=search&gsrlimit=1&gsrsearch=" + encodeURIComponent(termo) + "&exchars=" + (max + 400);
+    const r = await fetch(u, { headers: { "User-Agent": "painel-casa/1.0" } }); if (!r.ok) return null;
+    const j = await r.json(); const pg = Object.values((j.query || {}).pages || {})[0]; if (!pg || !pg.extract) return null;
+    let t = pg.extract.split("\n").map(l => l.trim()).filter(l => l.length > 60).join(" ");   // tira titulos de secao e linhas soltas
+    t = t.replace(/\s*\([^)]*(pronúncia|AFI|grego|hebraico|latim|em inglês)[^)]*\)/gi, "").replace(/\s+/g, " ").trim();
+    if (t.length > max) { const corte = t.lastIndexOf(". ", max); t = t.slice(0, corte > max * 0.5 ? corte + 1 : max).trim(); }
+    return { titulo: pg.title, texto: t };
+  } catch { return null; }
+}
 import CEU from "./ceu.json";
 
 // Ceará: próximos jogos (Cearense 2027, tabela da FCF publicada em 16/10/2026)
@@ -54,18 +70,20 @@ async function historia(hoje) {
       let n = 0; if (txt.includes(t.toLowerCase())) n += 2; if (t.split(" ").length >= 2) n += 1; if (EVENTO.test(t) || EVENTO.test(d)) n += 3;
       if (GENERICO.test(d) || GENERICO.test(ex.slice(0, 160))) n -= 4; if (/^\d{4}$/.test(t)) n -= 5; return n; };
     const pg = (e.pages || []).filter(x => x.extract && x.extract.length > 80).sort((x, y) => nota(y) - nota(x));
-    const mais = pg[0] ? pg[0].extract.replace(/\s+/g, " ").trim().slice(0, 900) : "";
-    return { ano: e.year, texto: e.text.replace(/\s+/g, " ").trim(), mais, titulo: pg[0] ? (pg[0].normalizedtitle || pg[0].title || "").replace(/_/g, " ") : "" };
+    const titulo = pg[0] ? (pg[0].normalizedtitle || pg[0].title || "").replace(/_/g, " ") : "";
+    const w = titulo ? await wiki(titulo, 1600) : null;
+    const mais = w ? w.texto : pg[0] ? pg[0].extract.replace(/\s+/g, " ").trim() : "";
+    return { ano: e.year, texto: e.text.replace(/\s+/g, " ").trim(), mais, titulo: w ? w.titulo : titulo };
   } catch { return null; }
 }
 
 function biblia(hoje) {
   const [a, m, d] = hoje.split("-").map(Number);
   const dt = Date.UTC(a, m - 1, d), dif = String(Math.round((dt - pascoa(a).getTime()) / 86400e3));
-  if (BIBLIA_PASCOA[dif]) return { txt: BIBLIA_PASCOA[dif], mais: BIBLIA_PASCOA_MAIS[dif] || "" };
-  const k = hoje.slice(5); if (BIBLIA_DIA[k]) return { txt: BIBLIA_DIA[k], mais: BIBLIA_DIA_MAIS[k] || "" };
+  if (BIBLIA_PASCOA[dif]) return { txt: BIBLIA_PASCOA[dif], mais: BIBLIA_PASCOA_MAIS[dif] || "", wiki: BIBLIA_PASCOA_WIKI[dif] };
+  const k = hoje.slice(5); if (BIBLIA_DIA[k]) return { txt: BIBLIA_DIA[k], mais: BIBLIA_DIA_MAIS[k] || "", wiki: BIBLIA_DIA_WIKI[k] };
   const doAno = Math.floor((dt - Date.UTC(a, 0, 1)) / 86400e3), i = (doAno + a * 7) % BIBLIA.length;
-  return { txt: BIBLIA[i], mais: BIBLIA_MAIS[i] || "" };
+  return { txt: BIBLIA[i], mais: BIBLIA_MAIS[i] || "", wiki: BIBLIA_WIKI[i] };
 }
 // explicacao de cada tipo de evento do ceu
 const CEU_MAIS = [
@@ -91,6 +109,13 @@ const CEU_MAIS = [
   [/Eclipse penumbral/, "A Lua passa só pela parte mais clara da sombra da Terra, a penumbra. Ela escurece um pouco, de forma tão leve que a maioria das pessoas nem percebe. Uma foto antes e outra no meio do eclipse mostra a diferença."],
 ];
 const maisCeu = (txt) => (CEU_MAIS.find(([r]) => r.test(txt)) || [0, ""])[1];
+const CEU_WIKI = [[/Geminídeas/, "Geminídeas"], [/Quadrântidas/, "Quadrântidas"], [/Líridas/, "Líridas chuva de meteoros"], [/Eta Aquarídeas/, "Eta Aquáridas"],
+  [/Delta Aquarídeas/, "Delta Aquáridas"], [/Perseidas/, "Perseidas"], [/Oriônidas/, "Oriónidas"], [/Leônidas/, "Leónidas chuva de meteoros"],
+  [/Solstício/, "Solstício"], [/Equinócio/, "Equinócio"], [/Maior Lua do ano|Superlua/, "Superlua"], [/Lua cheia/, "Lua cheia"], [/Sol a pino/, "Ponto subsolar"],
+  [/Marte em oposição/, "Marte (planeta)"], [/Júpiter em oposição/, "Júpiter (planeta)"], [/Saturno em oposição/, "Saturno (planeta)"],
+  [/no ponto mais alto/, "Vênus (planeta)"], [/quase encostados/, "Conjunção (astronomia)"], [/Eclipse do Sol/, "Eclipse solar"],
+  [/Eclipse total da Lua/, "Eclipse lunar"], [/Eclipse penumbral/, "Eclipse lunar penumbral"]];
+const wikiCeu = (txt) => (CEU_WIKI.find(([r]) => r.test(txt)) || [0, null])[1];
 
 function ceu(hoje) {
   const prox = CEU.filter(e => e[0].slice(0, 10) >= hoje);
@@ -119,12 +144,15 @@ function futebol(hoje) {
 
 export async function inicio(ctx) {
   const hoje = hojeLocal(), agora = new Date();
-  const chave = "https://inicio.painel/v5/" + hoje + "/" + agora.getUTCHours() + "-" + Math.floor(agora.getUTCMinutes() / 20);
+  const chave = "https://inicio.painel/v6/" + hoje + "/" + agora.getUTCHours() + "-" + Math.floor(agora.getUTCMinutes() / 20);
   const cache = caches.default;
   const guardado = await cache.match(chave);
   if (guardado) return guardado;
-  const [cl, hi] = await Promise.all([clima().catch(() => null), historia(hoje)]);
-  const o = { hoje, clima: cl, historia: hi, biblia: biblia(hoje), ceu: ceu(hoje), lua: lua(Date.now()), futebol: futebol(hoje), em: Date.now() };
+  const bi = biblia(hoje), ce = ceu(hoje);
+  const [cl, hi, wb, wc] = await Promise.all([clima().catch(() => null), historia(hoje), wiki(bi.wiki, 1100), ce.proximo ? wiki(wikiCeu(ce.proximo.txt), 1100) : null]);
+  if (wb) { bi.mais = bi.mais + "\n\n" + wb.texto; bi.fonte = wb.titulo; } delete bi.wiki;
+  if (ce.proximo && wc) { ce.proximo.mais = ce.proximo.mais + "\n\n" + wc.texto; ce.proximo.fonte = wc.titulo; }
+  const o = { hoje, clima: cl, historia: hi, biblia: bi, ceu: ce, lua: lua(Date.now()), futebol: futebol(hoje), em: Date.now() };
   const resp = new Response(JSON.stringify(o), { headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "max-age=600", "Access-Control-Allow-Origin": "*" } });
   ctx.waitUntil(cache.put(chave, resp.clone()));
   return resp;
