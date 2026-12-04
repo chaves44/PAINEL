@@ -20,7 +20,7 @@ window.voltar = () => { if (pilha.length <= 1) return false; pilha.pop(); mostra
 function mostrar(t) {
   document.querySelectorAll(".tela").forEach(s => s.classList.toggle("ativa", s.id === "t-" + t));
   window.scrollTo(0, 0);
-  ({ casa: desenharCasa, robo: abrirRobo, limpeza: desenharLimpeza, agenda: () => { desenharAgenda(); atualizarCasa().then(() => pilha.at(-1) === "agenda" && desenharAgenda()); }, editor: desenharEditor, histrobo: () => { desenharHistRobo(); atualizarCasa().then(() => pilha.at(-1) === "histrobo" && desenharHistRobo()); }, caixas: desenharCaixas, solar: abrirSolar, hist: () => abrirHist(), consumo: desenharConsumo, compara: desenharCompara, pago: desenharPago, ajustes: desenharAjustes })[t]?.();
+  ({ casa: desenharCasa, ceu: desenharCeu, robo: abrirRobo, limpeza: desenharLimpeza, agenda: () => { desenharAgenda(); atualizarCasa().then(() => pilha.at(-1) === "agenda" && desenharAgenda()); }, editor: desenharEditor, histrobo: () => { desenharHistRobo(); atualizarCasa().then(() => pilha.at(-1) === "histrobo" && desenharHistRobo()); }, caixas: desenharCaixas, solar: abrirSolar, hist: () => abrirHist(), consumo: desenharConsumo, compara: desenharCompara, pago: desenharPago, ajustes: desenharAjustes })[t]?.();
 }
 
 // ---------- graficos ----------
@@ -146,39 +146,81 @@ function desenharTanque(p, cor, t = 1) {
 }
 
 // ---------- tela inicial ----------
+// ---------- tela inicial: centro da casa (dados de /inicio na ponte, iguais aos do painel) ----------
+const MESES_CURTO = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+const DIAS_LONGO = ["domingo", "segunda feira", "terça feira", "quarta feira", "quinta feira", "sexta feira", "sábado"];
+async function atualizarInicio() {
+  try { const r = await fetch(PONTE + "/inicio?k=" + (Casa.chave() || "paineldecasa000000000000"), { cache: "no-store" }); if (r.ok) { D.inicio = await r.json(); guardar("inicio", D.inicio); } }
+  catch (e) { log("[inicio]", e.message); }
+  if (!D.inicio) D.inicio = ler("inicio", null);
+  desenharCasa(); if (pilha.at(-1) === "ceu") desenharCeu();
+}
+const grau = v => v == null ? "--" : neg(Math.round(v));
+const dataCurta = q => { const [a, m, d] = q.slice(0, 10).split("-").map(Number); return d + "/" + m + (a !== new Date().getFullYear() ? "/" + String(a).slice(2) : ""); };
+const quandoCeu = e => (e.hoje ? "hoje" : dataCurta(e.q)) + (e.q.length > 10 ? " · " + e.q.slice(11, 16) : "");
 function desenharCasa() {
-  const agora = new Date();
+  const agora = new Date(), I = D.inicio;
   $("hora").textContent = agora.toTimeString().slice(0, 5);
-  $("data").textContent = DIAS[agora.getDay()] + " " + agora.getDate() + "/" + String(agora.getMonth() + 1).padStart(2, "0");
-  const c = D.clima;
-  if (c) {
-    $("climaIcone").innerHTML = iconeTempo(c.current.weather_code, c.current.is_day, 46);
-    $("temp").textContent = neg(Math.round(c.current.temperature_2m)) + "°";
-    $("tmax").textContent = "▲" + Math.round(c.daily.temperature_2m_max[0]) + "°"; $("tmin").textContent = "▼" + Math.round(c.daily.temperature_2m_min[0]) + "°";
-    $("umid").textContent = c.current.relative_humidity_2m + " %";
-    const lua = faseLua();
-    $("faixaSol").innerHTML = `<span class="lin"><span class="sol">☀</span><span class="num">${c.daily.sunrise[0].slice(11)}</span></span><span class="lin"><span class="lar">☀</span><span class="num">${c.daily.sunset[0].slice(11)}</span></span><span class="lin"><span>☾</span><span class="num">${lua.ilum} %</span></span>`;
-    // alerta de chuva nas proximas 6 h
-    const h0 = new Date().getHours(); const pp = c.hourly.precipitation_probability.slice(h0, h0 + 6);
-    const k = pp.findIndex(v => v >= 60);
-    $("alertaChuva").innerHTML = k >= 0 ? `<div class="cartao lin" style="background:#1e78d6"><b>Chuva prevista às ${(h0 + k) % 24}h</b><span style="margin-left:auto" class="num">${pp[k]} %</span></div>` : "";
-    $("previsao").innerHTML = [1, 2, 3].map(d => { const dt = new Date(c.daily.time[d] + "T12:00");
-      return `<div style="text-align:center"><div class="rot">${DIAS[dt.getDay()]}</div>${iconeTempo(c.daily.weather_code[d], true, 34)}<div class="num" style="font-size:13px"><span class="lar">${Math.round(c.daily.temperature_2m_max[d])}°</span> <span class="azul">${Math.round(c.daily.temperature_2m_min[d])}°</span></div><div class="num cinza" style="font-size:12px">${c.daily.precipitation_probability_max[d]} %</div></div>`; }).join("");
-  }
-  // caixas
-  $("caixasResumo").innerHTML = [0, 1].map(i => { const x = caixa(i);
-    if (!Casa.chave()) return `<div class="fraco" style="font-size:13px">Caixa ${i + 1}: falta a chave da casa (Ajustes)</div>`;
-    if (!x.ok) return `<div class="lin">${desenharTanque(0, "#2c3540")}<div><div class="rot">Caixa ${i + 1}</div><div class="fraco">sem leitura</div></div></div>`;
-    const cor = x.nivel < 25 ? COR.verm : x.nivel < 50 ? COR.sol : COR.verde;
-    return `<div class="lin">${desenharTanque(x.nivel, "#3aa0ff", 1.5)}<div><div class="rot">Caixa ${i + 1}</div><div class="num grande" style="color:${cor}">${nf(x.nivel)}<span class="uni">%</span></div><div class="num cinza" style="font-size:13px">${nf(x.nivel * 10)} L</div></div></div>`; }).join("");
-  // robo
+  $("diaSemana").textContent = DIAS_LONGO[agora.getDay()];
+  $("data").textContent = agora.getDate() + " de " + MESES_LONGO[agora.getMonth()] + " de " + agora.getFullYear();
+  const cl = I && I.clima;
+  const cidade = (nome, c) => !c ? `<div><div class="rot">${nome}</div><div class="fraco">sem dados</div></div>` :
+    `<div style="display:flex;flex-direction:column;gap:3px"><div class="rot">${nome}</div><div class="lin" style="gap:8px">${iconeTempo(c.cod, agora.getHours() >= 5 && agora.getHours() < 18, 38)}<span class="num" style="font-size:32px;line-height:1">${grau(c.t)}<span class="uni">°C</span></span></div>
+     <div class="num" style="font-size:13px"><span class="lar">▲ ${grau(c.max)} °C</span>  <span class="azul">▼ ${grau(c.min)} °C</span></div><div class="num azul" style="font-size:13px">chuva ${c.chuva ?? "--"} %</div></div>`;
+  $("climaDuplo").innerHTML = cidade("Tianguá", cl && cl.tiangua) + `<div style="border-left:1px solid var(--linha);padding-left:14px">${cidade("Viçosa do Ceará", cl && cl.vicosa)}</div>`;
+  const c = D.clima;   // alerta de chuva nas proximas 6 h (Tianguá)
+  if (c && c.hourly) { const h0 = agora.getHours(), pp = c.hourly.precipitation_probability.slice(h0, h0 + 6), k = pp.findIndex(v => v >= 60);
+    $("alertaChuva").innerHTML = k >= 0 ? `<div class="cartao lin" style="background:#1e78d6"><b>Chuva prevista às ${(h0 + k) % 24}h</b><span style="margin-left:auto" class="num">${pp[k]} %</span></div>` : ""; }
+  // curiosidades: historia, biblia e ceu
+  const sec = (cor, ico, rot, txt) => `<div style="display:flex;flex-direction:column;gap:3px"><div class="lin" style="gap:6px"><span style="color:${cor}">${ico}</span><span class="rot" style="color:${cor}">${rot}</span></div><div style="font-size:14px;line-height:1.35">${txt}</div></div>`;
+  const div = `<div style="height:1px;background:var(--linha)"></div>`;
+  const cp = I && I.ceu && I.ceu.proximo;
+  $("curiosidades").innerHTML = !I ? `<span class="fraco">buscando as curiosidades do dia...</span>` :
+    sec("var(--sol)", "◷", "Hoje na história", I.historia ? `${I.historia.ano}: ${I.historia.texto}` : "sem conexão com a Wikipédia agora") + div +
+    sec("#c9a7ff", "✝", "Na Bíblia", I.biblia) + div +
+    sec("var(--azul)", "★", cp ? (cp.hoje ? "Hoje no céu" + (cp.q.length > 10 ? " · " + cp.q.slice(11, 16) : "") : "No céu · " + dataCurta(cp.q)) : "No céu", cp ? cp.txt : "");
+  // futebol
+  const f = I && I.futebol;
+  if (f) { const p = f.proximo, t = f.tabela, dt = p ? new Date(p.data + "T12:00") : null;
+    const corz = z => z === "s" ? "var(--verde)" : z === "p" ? "var(--azul)" : z === "c" ? "var(--verm)" : "var(--cinza)";
+    $("futebol").innerHTML = (p ? `<div class="rot">Próximo jogo do Ceará</div><div style="background:var(--cartao2);border-radius:12px;padding:8px 12px">
+      <div style="font-size:18px;font-weight:700">${p.casa} <span class="fraco" style="font-weight:400">x</span> ${p.fora}</div>
+      <div class="num sol" style="font-size:14px">${DIAS[dt.getDay()]} ${dataCurta(p.data)} · ${p.dias === 0 ? "hoje" : p.dias === 1 ? "amanhã" : "em " + p.dias + " dias"}</div>
+      <div class="cinza" style="font-size:13px">${p.comp} · ${p.local}</div></div>` : "") +
+      `<div class="rot" style="margin-top:4px">${t.titulo}</div><div class="num" style="display:grid;grid-template-columns:28px 1fr 36px 40px;font-size:14px;row-gap:2px">` +
+      t.linhas.map(l => { const dest = /Ceará|Fortaleza/.test(l[1]); const bg = dest ? "background:var(--cartao2);" : "";
+        return `<span style="${bg}color:${corz(l[4])}">${l[0]}</span><span style="${bg}font-family:system-ui;${dest ? "font-weight:700;color:var(--sol)" : ""}">${l[1]}</span><span style="${bg}text-align:right">${l[2]}</span><span class="cinza" style="${bg}text-align:right">${neg(l[3])}</span>`; }).join("") + `</div>`; }
+  // atalhos
   const r = D.robo;
-  $("roboResumo").innerHTML = !Xiaomi.logado() ? `<span class="fraco">entrar na conta Xiaomi (Ajustes)</span>` : !r ? `<span class="fraco">buscando...</span>` :
-    `<div style="font-weight:700;font-size:17px">${trabalhando(r.estado) && comodoAtivo() ? COMODOS[comodoAtivo().k].nome + " · " + estadoTxt(r.estado) : estadoTxt(r.estado)}</div><div class="num cinza" style="font-size:13px;margin-top:4px">bateria ${r.bateria} %</div>`;
-  // solar
+  $("roboResumo").innerHTML = !Xiaomi.logado() ? `<span class="fraco">entrar (Ajustes)</span>` : !r ? `<span class="fraco">buscando...</span>` :
+    `<span class="${trabalhando(r.estado) ? "sol" : "verde"}">${trabalhando(r.estado) && comodoAtivo() ? COMODOS[comodoAtivo().k].nome + " · " + estadoTxt(r.estado) : estadoTxt(r.estado)}</span><br><span class="num cinza">bateria ${r.bateria} %</span>`;
   const s = D.sol;
-  $("solarResumo").innerHTML = !Solar.logado() ? `<span class="fraco">entrar no SmartClient (Ajustes)</span>` : !s ? `<span class="fraco">buscando...</span>` :
-    `<div class="num medio sol">${nf(s.hoje, 1)}<span class="uni">kWh</span></div><div class="num cinza" style="font-size:13px;margin-top:4px">agora ${nf(s.potKW, 2)} kW</div>`;
+  $("solarResumo").innerHTML = !Solar.logado() ? `<span class="fraco">entrar (Ajustes)</span>` : !s ? `<span class="fraco">buscando...</span>` :
+    `<span class="num sol">${nf(s.potKW, 1)} kW agora</span><br><span class="num cinza">${nf(s.hoje, 1)} kWh hoje</span>`;
+  $("caixasResumo").innerHTML = !Casa.chave() ? `<span class="fraco">falta a chave (Ajustes)</span>` :
+    `<span class="num azul">${[0, 1].map(i => { const x = caixa(i); return x.ok ? nf(x.nivel) + " %" : "--"; }).join(" · ")}</span>`;
+  const prox = I && I.ceu && I.ceu.lista && I.ceu.lista[0];
+  $("ceuResumo").innerHTML = prox ? (prox.txt.match(/<b>(.*?)<\/b>/) || ["", ""])[1] + "<br>" + quandoCeu(prox) : "...";
+}
+function desenharCeu() {
+  const I = D.inicio, agora = new Date(); if (!I) return;
+  const cl = I.clima || {};
+  $("ceuData").textContent = DIAS[agora.getDay()] + ", " + agora.getDate() + "/" + (agora.getMonth() + 1) + " · Tianguá, 780 m de altitude";
+  const q = (r, v, cor = "") => `<div class="cartao" style="padding:8px 10px"><div class="rot">${r}</div><div class="num" style="font-size:15px;${cor}">${v}</div></div>`;
+  const uvTxt = u => u >= 11 ? "extremo" : u >= 8 ? "muito alto" : u >= 6 ? "alto" : u >= 3 ? "moderado" : "baixo";
+  $("ceuAgora").innerHTML = q("Sensação", grau(cl.sens) + " °C") + q("Umidade", (cl.umid ?? "--") + " %") + q("Vento", (cl.vento != null ? Math.round(cl.vento) : "--") + " km/h") +
+    q("UV máx", (cl.uv != null ? Math.round(cl.uv) : "--") + ` <span style="font-size:11px">${cl.uv != null ? uvTxt(cl.uv) : ""}</span>`, "color:var(--laranja)");
+  const luz = cl.luzSeg ? Math.floor(cl.luzSeg / 3600) + " h " + Math.round(cl.luzSeg % 3600 / 60) + " min de sol" + (cl.luzDif ? " · " + (cl.luzDif > 0 ? "+" : "−") + Math.abs(cl.luzDif) + " s que ontem" : "") : "";
+  const L = I.lua;
+  const luaSvg = (() => { const k = 1 - 2 * L.ilum / 100, dir = L.crescendo ? 0 : 1;   // parte clara do lado certo (hemisferio sul: crescente clara a esquerda)
+    return `<svg width="48" height="48" viewBox="0 0 44 44"><circle cx="22" cy="22" r="19" fill="#2c3540"/><path d="M22 3a19 19 0 0 ${dir} 0 38a${Math.abs(k) * 19} 19 0 0 ${k > 0 ? 1 - dir : dir} 0-38z" fill="#e8e2c8"/></svg>`; })();
+  $("ceuSolLua").innerHTML = `<div class="cartao" style="display:flex;flex-direction:column;gap:4px"><div class="rot">Sol</div>
+     <div class="num" style="display:flex;justify-content:space-between;font-size:14px"><span>↑ ${cl.nasce || "--"}</span><span>↓ ${cl.poe || "--"}</span></div><div class="cinza" style="font-size:13px">${luz}</div></div>
+    <div class="cartao" style="display:flex;flex-direction:column;gap:4px"><div class="rot">Lua</div><div class="lin" style="gap:10px">${luaSvg}<div><b>${L.nome}</b><div class="num cinza" style="font-size:13px">${L.ilum} % iluminada</div></div></div>
+     <div class="num cinza" style="font-size:13px">nova ${dataCurta(L.nova)} · cheia ${dataCurta(L.cheia)}</div></div>`;
+  const cores = ["var(--cinza)", "var(--cinza)", "var(--azul)", "var(--sol)", "var(--laranja)"];
+  $("ceuLista").innerHTML = (I.ceu.lista || []).map(e => `<div class="lin" style="gap:10px;align-items:center"><div style="width:62px;flex:none;text-align:center;background:var(--cartao2);border-radius:8px;padding:3px 0">
+      <div class="num" style="font-size:14px;color:var(--sol)">${e.hoje ? "hoje" : dataCurta(e.q)}</div><div class="cinza" style="font-size:11px">${e.q.length > 10 ? e.q.slice(11, 16) : "noite"}</div></div><div style="font-size:14px;line-height:1.35">${e.txt}</div></div>`).join("");
 }
 
 // ---------- robo (Maradona): mesmas telas do painel ----------
@@ -804,11 +846,13 @@ window.addEventListener("resize", () => {
   ({ solar: desenharSolar, hist: desenharHist, consumo: desenharConsumo, compara: desenharCompara })[t]?.();
 });
 desenharCasa();
-atualizarClima(); atualizarCasa(); atualizarSolar(false); lerRobo();
+D.inicio = ler("inicio", null);
+atualizarClima(); atualizarInicio(); atualizarCasa(); atualizarSolar(false); lerRobo();
+setInterval(atualizarInicio, 20 * 60000);
 setInterval(() => { if (pilha.at(-1) === "casa") desenharCasa(); }, 15000);
 setInterval(atualizarCasa, 60000);
 setInterval(() => atualizarSolar(pilha.at(-1) === "solar"), 5 * 60000);
 setInterval(atualizarClima, 30 * 60000);
 setInterval(() => { if (pilha.at(-1) === "limpeza") desenharLimpeza(); }, 1000);
 setInterval(() => { if (pilha.at(-1) === "robo" || pilha.at(-1) === "limpeza" || (D.robo && (limpando(D.robo.estado) || D.robo.estado === 3))) lerRobo(); else if (Date.now() - ((D.robo && D.robo.em) || 0) > 120000) lerRobo(); }, 10000);
-document.addEventListener("visibilitychange", () => { if (!document.hidden) { atualizarCasa(); atualizarSolar(pilha.at(-1) === "solar"); lerRobo(); } });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { if (Date.now() - ((D.inicio && D.inicio.em) || 0) > 15 * 60000) atualizarInicio(); atualizarCasa(); atualizarSolar(pilha.at(-1) === "solar"); lerRobo(); } });
