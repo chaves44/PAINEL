@@ -208,11 +208,14 @@ function abrirCuriosidade(k) {
   if (k === "historia") { const h = I.historia || {}; cor = "var(--sol)"; rot = "Hoje na história";
     titulo = h.ano ? h.ano + ": " + h.texto : "Sem conexão"; corpo = h.mais || "A Wikipédia não trouxe mais detalhes sobre este fato.";
     if (h.titulo) extra = `<div class="fraco" style="font-size:13px">Fonte: Wikipédia, artigo "${h.titulo}"</div>`; }
-  else if (k === "biblia") { const b = typeof I.biblia === "string" ? { txt: I.biblia } : I.biblia; cor = "#c9a7ff"; rot = "Na Bíblia"; titulo = b.txt; corpo = b.mais || ""; }
+  else if (k === "biblia") { const b = typeof I.biblia === "string" ? { txt: I.biblia } : I.biblia; cor = "#c9a7ff"; rot = "Na Bíblia"; titulo = b.txt; corpo = b.mais || "";
+    if (b.fonte) extra = `<div class="fraco" style="font-size:13px">Segundo parágrafo: Wikipédia, artigo "${b.fonte}"</div>`; }
   else { const c = I.ceu.proximo || {}; cor = "var(--azul)"; rot = c.hoje ? "Hoje no céu" : "No céu · " + dataCurta(c.q || I.hoje);
-    titulo = c.txt || ""; corpo = c.mais || ""; extra = `<button class="botao" onclick="fecharModal();ir('ceu')">Ver os próximos eventos no céu</button>`; }
+    titulo = c.txt || ""; corpo = c.mais || "";
+    extra = (c.fonte ? `<div class="fraco" style="font-size:13px">Segundo parágrafo: Wikipédia, artigo "${c.fonte}"</div>` : "") + `<button class="botao" onclick="fecharModal();ir('ceu')">Ver os próximos eventos no céu</button>`; }
+  corpo = corpo.split(/\n\n+/).map(p => `<p style="margin:0 0 10px">${p}</p>`).join("");
   $("modalCaixa").innerHTML = `<div class="lin"><span class="rot" style="color:${cor}">${rot}</span><span class="toque fraco" style="margin-left:auto;font-size:22px;padding:0 4px" onclick="fecharModal()">✕</span></div>
-    <div style="font-size:17px;font-weight:700;line-height:1.35">${titulo}</div><div style="font-size:15px;line-height:1.55;color:var(--cinza)">${corpo}</div>${extra}`;
+    <div style="font-size:17px;font-weight:700;line-height:1.35">${titulo}</div><div style="font-size:15.5px;line-height:1.6;color:#d6dbe0">${corpo}</div>${extra}`;
   $("modal").classList.add("aberto");
 }
 function abrirEventoCeu(i) {
