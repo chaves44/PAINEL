@@ -3,6 +3,7 @@
 // e busca os toques; o celular puxa a imagem e manda os toques. Cada chave (k) e uma
 // "sala" separada; so quem tem a chave do painel (pega no Wi Fi de casa) entra.
 import { DurableObject } from "cloudflare:workers";
+import { inicio } from "./inicio.js";
 
 const VISTO_MS = 20000;   // celular olhando nos ultimos 20 s: painel manda a tela com frequencia
 
@@ -90,9 +91,10 @@ setInterval(puxa,900);puxa();
 </script></body></html>`;
 
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     const u = new URL(req.url), k = u.searchParams.get("k") || "";
     if (!/^[A-Za-z0-9]{24,64}$/.test(k)) return new Response("Painel", { status: 403 });
+    if (u.pathname === "/inicio") return inicio(ctx);   // tela inicial: igual para todos, sem dado da casa
     if (u.pathname === "/") return new Response(PAGINA, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
     const sala = env.PONTE.get(env.PONTE.idFromName(k));
     return sala.fetch(req);
