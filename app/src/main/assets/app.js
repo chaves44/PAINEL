@@ -515,9 +515,12 @@ async function atualizarSolar(curvas) {
   if (!Solar.logado()) return;
   try { D.sol = await Solar.agora(); D.solErro = null;
     // o inversor desliga a noite: o ultimo dado (de ontem) traz o "hoje" de ontem; depois da meia noite vira 0
-    const q = D.sol.quando || "", hj = hojeIso();
-    if (q && q.slice(0, 10) !== hj) { D.sol.hoje = 0; D.sol.potKW = 0; }
-    if (q && q.slice(0, 7) !== hj.slice(0, 7)) D.sol.mes = 0;
+    // so zera se a hora do inversor for de um dia ANTERIOR e nao houver geracao agora de dia
+    // (o datalogger as vezes manda a hora em outro fuso, adiantada: isso nao pode zerar o dia)
+    const q = D.sol.quando || "", hj = hojeIso(), hr = new Date().getHours(), deDia = hr >= 5 && hr < 19;
+    const velho = q && q.slice(0, 10) < hj && !(deDia && D.sol.potKW > 0);
+    if (velho) { D.sol.hoje = 0; D.sol.potKW = 0; }
+    if (velho && q.slice(0, 7) < hj.slice(0, 7)) D.sol.mes = 0;
     else {   // a nuvem as vezes manda o "mes" igual ao dia (26 kWh quando ja eram 41 kWh): soma os dias
       try { const ag = new Date(), ds = await Solar.dias(ag.getFullYear(), ag.getMonth() + 1);
         const antes = ds.slice(0, ag.getDate() - 1).reduce((a, v) => a + (v || 0), 0);
@@ -529,7 +532,7 @@ function abrirSolar() { desenharSolar(); atualizarSolar(true); }
 function desenharSolar() {
   const s = D.sol || {};
   $("solAviso").innerHTML = !Solar.logado() ? `<div class="aviso">Entre com o login do SmartClient em Ajustes.</div>` : D.solErro ? `<div class="aviso erro">${D.solErro}</div>` : "";
-  let atras = null; if (s.quando) atras = Math.round((Date.now() - new Date(s.quando.replace(" ", "T") + "-03:00")) / 60000);
+  let atras = null; if (s.quando) atras = Math.max(0, Math.round((Date.now() - new Date(s.quando.replace(" ", "T") + "-03:00")) / 60000));
   const hr = new Date().getHours(), noite = hr >= 18 || hr < 5;
   $("solStatus").innerHTML = atras == null ? "" : noite ? `<span class="fraco">● noite</span>` : `<span style="color:${atras > 20 ? COR.lar : COR.verde}">●</span> há ${atras} min${s.temp != null ? " · inversor " + nf(s.temp) + " °C" : ""}`;
   // medidor
