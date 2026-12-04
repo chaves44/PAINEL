@@ -199,8 +199,6 @@ function desenharCasa() {
     `<span class="num sol">${nf(s.potKW, 1)} kW agora</span><br><span class="num cinza">${nf(s.hoje, 1)} kWh hoje</span>`;
   $("caixasResumo").innerHTML = !Casa.chave() ? `<span class="fraco">falta a chave (Ajustes)</span>` :
     `<span class="num azul">${[0, 1].map(i => { const x = caixa(i); return x.ok ? nf(x.nivel) + " %" : "--"; }).join(" · ")}</span>`;
-  const prox = I && I.ceu && I.ceu.lista && I.ceu.lista[0];
-  $("ceuResumo").innerHTML = prox ? (prox.txt.match(/<b>(.*?)<\/b>/) || ["", ""])[1] + "<br>" + quandoCeu(prox) : "...";
 }
 function abrirCuriosidade(k) {
   const I = D.inicio; if (!I) return;
@@ -212,7 +210,7 @@ function abrirCuriosidade(k) {
     if (b.fonte) extra = `<div class="fraco" style="font-size:13px">Segundo parágrafo: Wikipédia, artigo "${b.fonte}"</div>`; }
   else { const c = I.ceu.proximo || {}; cor = "var(--azul)"; rot = c.hoje ? "Hoje no céu" : "No céu · " + dataCurta(c.q || I.hoje);
     titulo = c.txt || ""; corpo = c.mais || "";
-    extra = (c.fonte ? `<div class="fraco" style="font-size:13px">Segundo parágrafo: Wikipédia, artigo "${c.fonte}"</div>` : "") + `<button class="botao" onclick="fecharModal();ir('ceu')">Ver os próximos eventos no céu</button>`; }
+    extra = (c.fonte ? `<div class="fraco" style="font-size:13px">Segundo parágrafo: Wikipédia, artigo "${c.fonte}"</div>` : "") ; }
   corpo = corpo.split(/\n\n+/).map(p => `<p style="margin:0 0 10px">${p}</p>`).join("");
   $("modalCaixa").innerHTML = `<div class="lin"><span class="rot" style="color:${cor}">${rot}</span><span class="toque fraco" style="margin-left:auto;font-size:22px;padding:0 4px" onclick="fecharModal()">✕</span></div>
     <div style="font-size:17px;font-weight:700;line-height:1.35">${titulo}</div><div style="font-size:15.5px;line-height:1.6;color:#d6dbe0">${corpo}</div>${extra}`;
