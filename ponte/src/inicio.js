@@ -1,6 +1,7 @@
 // Tela inicial do PAINEL e do app: clima de Tianguá e Viçosa, curiosidades do dia
 // (história, Bíblia e céu) e futebol. Uma resposta pequena, igual para os dois, guardada 20 min.
 import { BIBLIA, BIBLIA_DIA, pascoa, BIBLIA_PASCOA } from "./biblia.js";
+import { BIBLIA_MAIS, BIBLIA_DIA_MAIS, BIBLIA_PASCOA_MAIS } from "./biblia_mais.js";
 import CEU from "./ceu.json";
 
 // Ceará: próximos jogos (Cearense 2027, tabela da FCF publicada em 16/10/2026)
@@ -45,24 +46,50 @@ async function historia(hoje) {
     const ev = (j.selected || []).filter(e => e.text && e.text.length >= 30 && e.text.length <= 160);
     if (!ev.length) throw 0;
     const e = ev[(+d) % ev.length];
-    return { ano: e.year, texto: e.text.replace(/\s+/g, " ").trim() };
+    const pg = (e.pages || []).filter(x => x.extract && x.extract.length > 80);
+    const mais = pg.slice(0, 2).map(x => x.extract.replace(/\s+/g, " ").trim()).join(" ").slice(0, 900);
+    return { ano: e.year, texto: e.text.replace(/\s+/g, " ").trim(), mais, titulo: pg[0] ? pg[0].normalizedtitle || pg[0].title : "" };
   } catch { return null; }
 }
 
 function biblia(hoje) {
   const [a, m, d] = hoje.split("-").map(Number);
-  const dt = Date.UTC(a, m - 1, d), dif = Math.round((dt - pascoa(a).getTime()) / 86400e3);
-  if (BIBLIA_PASCOA[String(dif)]) return BIBLIA_PASCOA[String(dif)];
-  if (BIBLIA_DIA[hoje.slice(5)]) return BIBLIA_DIA[hoje.slice(5)];
-  const doAno = Math.floor((dt - Date.UTC(a, 0, 1)) / 86400e3);
-  return BIBLIA[(doAno + a * 7) % BIBLIA.length];
+  const dt = Date.UTC(a, m - 1, d), dif = String(Math.round((dt - pascoa(a).getTime()) / 86400e3));
+  if (BIBLIA_PASCOA[dif]) return { txt: BIBLIA_PASCOA[dif], mais: BIBLIA_PASCOA_MAIS[dif] || "" };
+  const k = hoje.slice(5); if (BIBLIA_DIA[k]) return { txt: BIBLIA_DIA[k], mais: BIBLIA_DIA_MAIS[k] || "" };
+  const doAno = Math.floor((dt - Date.UTC(a, 0, 1)) / 86400e3), i = (doAno + a * 7) % BIBLIA.length;
+  return { txt: BIBLIA[i], mais: BIBLIA_MAIS[i] || "" };
 }
+// explicacao de cada tipo de evento do ceu
+const CEU_MAIS = [
+  [/Geminídeas/, "Os meteoros são grãos de poeira deixados pelo asteroide 3200 Faetonte. Quando a Terra passa por essa trilha, eles entram na atmosfera a cerca de 35 km/s e queimam, riscando o céu. Parecem sair da constelação de Gêmeos, que nasce a nordeste no começo da noite. Para ver: depois das 22 h, longe das luzes da cidade, deitado e olhando para o céu todo, sem binóculo. Os olhos levam uns 20 min para se acostumar ao escuro."],
+  [/Quadrântidas/, "Vêm dos restos do asteroide 2003 EH1. Podem passar de 100 meteoros por hora no hemisfério norte, mas o ponto de onde saem fica muito ao norte e baixo para quem está em Tianguá, então daqui se veem poucos."],
+  [/Líridas/, "São restos do cometa Thatcher, que só passa perto do Sol a cada 415 anos. É uma das chuvas mais antigas registradas: os chineses já a anotaram há mais de 2.600 anos. Os meteoros parecem sair da constelação da Lira e são mais numerosos de madrugada."],
+  [/Eta Aquarídeas/, "São grãos deixados pelo cometa Halley. Parecem sair da constelação de Aquário, que nasce de madrugada a leste. Quem está perto do Equador ou no hemisfério sul vê muito mais do que quem está no norte, então Tianguá é um bom lugar. Os meteoros são rápidos e às vezes deixam rastros."],
+  [/Delta Aquarídeas/, "Os meteoros parecem vir de Aquário e são mais fracos, mas constantes, com uns 20 por hora em céu escuro. A origem mais provável é o cometa 96P Machholz. Coincidem com o começo das Perseidas, então alguns meteoros de uma se misturam com os da outra."],
+  [/Perseidas/, "Vêm do cometa Swift Tuttle e são famosas no hemisfério norte, com até 100 por hora. De Tianguá, a constelação de Perseu fica baixa ao norte, então se veem bem menos, só antes do amanhecer."],
+  [/Oriônidas/, "Também são restos do cometa Halley, que deixa duas chuvas por ano: as Eta Aquarídeas em maio e as Oriônidas em outubro. Os meteoros parecem sair de Órion, a constelação das Três Marias, que fica bem visível de Tianguá depois da meia noite."],
+  [/Leônidas/, "Vêm do cometa Tempel Tuttle. Em alguns anos, como 1833, 1966 e 2001, viraram verdadeiras tempestades, com milhares de meteoros por hora. Nos anos comuns são umas 15 por hora. Parecem sair da constelação de Leão, que nasce de madrugada."],
+  [/Solstício de dezembro/, "No solstício, o Sol chega ao ponto mais ao sul do céu e para de avançar antes de voltar para o norte; solstício quer dizer Sol parado. A partir desse dia, as noites voltam a crescer no hemisfério sul. Em Tianguá, perto do Equador, a diferença entre o dia mais longo e o mais curto é de só uns 26 min, por isso quase não se nota."],
+  [/Solstício de junho/, "É o dia em que o Sol chega ao ponto mais ao norte do céu. No hemisfério sul é o dia mais curto do ano e começa o inverno. Em Tianguá, o dia tem pouco menos de 12 h de sol, só uns 26 min a menos que em dezembro."],
+  [/Equinócio/, "Nos equinócios, o Sol passa exatamente sobre o Equador, nasce bem a leste e se põe bem a oeste. O dia e a noite têm quase a mesma duração no planeta todo; equinócio quer dizer noite igual. Na prática o dia fica alguns minutos mais longo, porque a atmosfera desvia a luz do Sol e ele aparece antes de nascer de verdade."],
+  [/Maior Lua do ano|Superlua/, "A órbita da Lua não é um círculo: a distância até a Terra varia entre uns 356 mil e 406 mil km. Quando a lua cheia acontece perto do ponto mais próximo, o perigeu, ela fica cerca de 14 % maior e 30 % mais brilhante do que a lua cheia mais distante do ano. A diferença é mais fácil de notar quando ela nasce, perto do horizonte, a leste, logo depois do pôr do sol. As marés também ficam um pouco maiores."],
+  [/Lua cheia/, "Na lua cheia, a Lua fica do lado oposto ao Sol e aparece toda iluminada. Ela nasce a leste quando o Sol se põe e se põe a oeste quando o Sol nasce, ficando no céu a noite toda."],
+  [/Sol a pino/, "Tianguá fica a 3,7° ao sul do Equador. Duas vezes por ano o Sol passa exatamente por cima da cidade ao meio dia, quando a sua altura no céu chega a 90°. Nesse momento, uma vara ou um poste em pé não fazem sombra nenhuma: ela fica toda debaixo do objeto. Fora dos trópicos isso nunca acontece. Vale tirar uma foto de um objeto em pé ao meio dia para ver a sombra sumir."],
+  [/em oposição/, "Oposição é quando a Terra passa exatamente entre o Sol e o planeta. Nesse dia ele está mais perto de nós, mais brilhante, nasce a leste quando o Sol se põe e fica no céu a noite toda. É a melhor época do ano para ver o planeta, inclusive com binóculo ou luneta."],
+  [/no ponto mais alto/, "Vênus gira mais perto do Sol do que a Terra, por isso nunca se afasta muito dele no céu. No maior afastamento, que chega a uns 47°, ela fica mais alta e visível por mais tempo: de manhã, antes do Sol nascer, é a estrela d'alva; à tarde, depois do pôr do sol, é a estrela vésper. É o astro mais brilhante do céu depois do Sol e da Lua."],
+  [/quase encostados/, "É só efeito de perspectiva: os dois ficam na mesma direção vistos da Terra, mas na verdade estão a milhões de quilômetros um do outro. A olho nu, aparecem como dois pontos brilhantes bem próximos, e com binóculo cabem no mesmo campo de visão. É uma boa hora para fotos com o celular."],
+  [/Eclipse do Sol/, "A Lua passa na frente do Sol e cobre parte dele. Em Tianguá o eclipse é parcial: o Sol fica com uma mordida e a luz do dia muda um pouco. NUNCA olhe para o Sol sem proteção, nem com óculos escuros, binóculo ou câmera: queima a retina sem doer. Use óculos próprios para eclipse ou um vidro de máscara de solda número 14. Um jeito seguro é fazer um furinho num papelão e projetar a imagem do Sol no chão."],
+  [/Eclipse total da Lua/, "A Lua entra inteira na sombra da Terra. Ela não some: fica vermelha ou cor de cobre, porque a luz do Sol atravessa a atmosfera da Terra, se avermelha como num pôr do sol e chega até ela. Por isso o nome popular de Lua de sangue. Pode olhar à vontade, sem proteção, a olho nu ou com binóculo."],
+  [/Eclipse penumbral/, "A Lua passa só pela parte mais clara da sombra da Terra, a penumbra. Ela escurece um pouco, de forma tão leve que a maioria das pessoas nem percebe. Uma foto antes e outra no meio do eclipse mostra a diferença."],
+];
+const maisCeu = (txt) => (CEU_MAIS.find(([r]) => r.test(txt)) || [0, ""])[1];
 
 function ceu(hoje) {
   const prox = CEU.filter(e => e[0].slice(0, 10) >= hoje);
-  const lista = prox.filter(e => e[2] > 0).slice(0, 6).map(e => ({ q: e[0], txt: e[1], hoje: e[0].slice(0, 10) === hoje }));
+  const lista = prox.filter(e => e[2] > 0).slice(0, 6).map(e => ({ q: e[0], txt: e[1], hoje: e[0].slice(0, 10) === hoje, mais: maisCeu(e[1]) }));
   const destaque = prox.find(e => e[0].slice(0, 10) === hoje && e[2] > 0) || prox.find(e => e[2] >= 2) || prox[0];
-  return { proximo: destaque ? { q: destaque[0], txt: destaque[1], hoje: destaque[0].slice(0, 10) === hoje } : null, lista };
+  return { proximo: destaque ? { q: destaque[0], txt: destaque[1], hoje: destaque[0].slice(0, 10) === hoje, mais: maisCeu(destaque[1]) } : null, lista };
 }
 
 function lua(ms) {   // fase e iluminacao (ciclo sinodico a partir de uma lua nova conhecida)
@@ -85,7 +112,7 @@ function futebol(hoje) {
 
 export async function inicio(ctx) {
   const hoje = hojeLocal(), agora = new Date();
-  const chave = "https://inicio.painel/v3/" + hoje + "/" + agora.getUTCHours() + "-" + Math.floor(agora.getUTCMinutes() / 20);
+  const chave = "https://inicio.painel/v4/" + hoje + "/" + agora.getUTCHours() + "-" + Math.floor(agora.getUTCMinutes() / 20);
   const cache = caches.default;
   const guardado = await cache.match(chave);
   if (guardado) return guardado;
