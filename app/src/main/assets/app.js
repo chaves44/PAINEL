@@ -875,6 +875,14 @@ window.addEventListener("resize", () => {
 desenharCasa();
 D.inicio = ler("inicio", null);
 atualizarClima(); atualizarInicio(); atualizarCasa(); atualizarSolar(false); lerRobo();
+// o painel fala com o robo direto pelo Wi Fi: se o roteador mudar o IP do robo, o app pega o novo na nuvem Xiaomi e passa pela ponte
+async function ipRoboParaPainel() {
+  if (!Xiaomi.logado() || !Casa.chave()) return;
+  try { const r = await Xiaomi.acharRobo(); const ip = r && r.localip; if (!ip) return;
+    let atual = null; try { atual = (await Casa.tudo()).roboRede; } catch (e) {}
+    if (!atual || atual.ip !== ip) { await Casa.set("roboRede", { ip, em: Math.floor(Date.now() / 1000) }); log("[robo] IP na rede de casa:", ip); } } catch (e) { log("[robo] IP", e.message); }
+}
+setTimeout(ipRoboParaPainel, 8000); setInterval(ipRoboParaPainel, 30 * 60000);
 setInterval(atualizarInicio, 20 * 60000);
 setInterval(() => { if (pilha.at(-1) === "casa") desenharCasa(); }, 15000);
 setInterval(atualizarCasa, 60000);

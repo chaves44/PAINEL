@@ -252,7 +252,7 @@ const Xiaomi = {
         const lista = (j.result && j.result.list) || [];
         const robo = lista.find(d => /vacuum|robot/i.test(d.model || ""));
         log("[xiaomi] regiao", reg, lista.length, "aparelhos");
-        if (robo) { Object.assign(this.s, { regiao: reg, did: String(robo.did), modelo: robo.model, nome: robo.name }); guardar("xiaomi", this.s); return robo; }
+        if (robo) { Object.assign(this.s, { regiao: reg, did: String(robo.did), modelo: robo.model, nome: robo.name, ip: robo.localip || this.s.ip || "" }); guardar("xiaomi", this.s); return robo; }
       } catch (e) { log("[xiaomi] regiao", reg, e.message); }
     }
     throw new Error("robo nao encontrado na conta Xiaomi");

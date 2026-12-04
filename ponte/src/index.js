@@ -61,7 +61,7 @@ export class Ponte extends DurableObject {
     return new Response("?", { status: 404 });
   }
 }
-const CHAVES_DADOS = ["caixa1", "caixa2", "calib1", "calib2", "contas", "robo"];   // robo: agenda, tempos aprendidos e comodo ativo
+const CHAVES_DADOS = ["caixa1", "caixa2", "calib1", "calib2", "contas", "robo", "roboRede"];   // roboRede: IP do robo na rede de casa (o app pega na nuvem Xiaomi)   // robo: agenda, tempos aprendidos e comodo ativo
 
 const PAGINA = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
