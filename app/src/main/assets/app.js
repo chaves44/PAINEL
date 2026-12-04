@@ -187,9 +187,10 @@ function desenharCasa() {
       <div style="font-size:18px;font-weight:700">${p.casa} <span class="fraco" style="font-weight:400">x</span> ${p.fora}</div>
       <div class="num sol" style="font-size:14px">${DIAS[dt.getDay()]} ${dataCurta(p.data)} · ${p.dias === 0 ? "hoje" : p.dias === 1 ? "amanhã" : "em " + p.dias + " dias"}</div>
       <div class="cinza" style="font-size:13px">${p.comp} · ${p.local}</div></div>` : "") +
+      (t.pre && t.grupos ? `<div class="rot" style="margin-top:4px">${t.titulo}</div>` + t.grupos.map(g => `<div style="font-size:14px;line-height:1.4"><span class="cinza">${g[0]}:</span> ${g[1].map(n => /Ceará/.test(n) ? `<b class="sol">${n}</b>` : n).join(", ")}</div>`).join("") :
       `<div class="rot" style="margin-top:4px">${t.titulo}</div><div class="num" style="display:grid;grid-template-columns:28px 1fr 36px 40px;font-size:14px;row-gap:2px">` +
       t.linhas.map(l => { const dest = /Ceará|Fortaleza/.test(l[1]); const bg = dest ? "background:var(--cartao2);" : "";
-        return `<span style="${bg}color:${corz(l[4])}">${l[0]}</span><span style="${bg}font-family:system-ui;${dest ? "font-weight:700;color:var(--sol)" : ""}">${l[1]}</span><span style="${bg}text-align:right">${l[2]}</span><span class="cinza" style="${bg}text-align:right">${neg(l[3])}</span>`; }).join("") + `</div>`; }
+        return `<span style="${bg}color:${corz(l[4])}">${l[0]}</span><span style="${bg}font-family:system-ui;${dest ? "font-weight:700;color:var(--sol)" : ""}">${l[1]}</span><span style="${bg}text-align:right">${l[2]}</span><span class="cinza" style="${bg}text-align:right">${neg(l[3])}</span>`; }).join("") + `</div>`); }
   // atalhos
   const r = D.robo;
   $("roboResumo").innerHTML = !Xiaomi.logado() ? `<span class="fraco">entrar (Ajustes)</span>` : !r ? `<span class="fraco">buscando...</span>` :

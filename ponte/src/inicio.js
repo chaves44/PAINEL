@@ -33,9 +33,14 @@ const JOGOS = [
   ["2027-02-14", "Itapipoca", "Ceará", "Cearense, 9ª rodada", "Perilão"],
 ];
 // Série B 2026, classificação final (38ª rodada)
-const SERIEB = { titulo: "Série B 2026 · final", linhas: [
-  [1, "Novorizontino", 73, 35, "s"], [2, "Juventude", 71, 25, "s"], [3, "Vila Nova", 66, 14, "p"], [4, "Fortaleza", 65, 12, "p"],
-  [5, "Criciúma", 62, 6, "p"], [6, "Atlético GO", 61, 11, "p"], [16, "Ceará", 44, -9, ""], [17, "Avaí", 43, -10, "c"]] };
+// Serie B 2027 (CBF: de 20/3 a 27/11/2027). Antes de comecar, so a lista dos 20 clubes; com a bola rolando, linhas [pos, nome, pts, sg, zona].
+const SERIEB = { titulo: "Série B 2027 · de 20/3", pre: true,
+  texto: "Ceará, Sport, Náutico, CRB, Santa Cruz, Inter e mais 14",
+  grupos: [
+    ["caíram da Série A", ["Botafogo", "Internacional", "Remo", "Chapecoense"]],
+    ["ficaram na Série B", ["Ceará", "Sport", "Náutico", "CRB", "Goiás", "Atlético GO", "Criciúma", "Cuiabá", "Operário PR", "Athletic", "Botafogo SP", "São Bernardo"]],
+    ["subiram da Série C", ["Maringá", "Ferroviária", "Santa Cruz", "Inter de Limeira"]]],
+  linhas: [] };
 
 const hojeLocal = () => new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
 
@@ -144,7 +149,7 @@ function futebol(hoje) {
 
 export async function inicio(ctx) {
   const hoje = hojeLocal(), agora = new Date();
-  const chave = "https://inicio.painel/v6/" + hoje + "/" + agora.getUTCHours() + "-" + Math.floor(agora.getUTCMinutes() / 20);
+  const chave = "https://inicio.painel/v7/" + hoje + "/" + agora.getUTCHours() + "-" + Math.floor(agora.getUTCMinutes() / 20);
   const cache = caches.default;
   const guardado = await cache.match(chave);
   if (guardado) return guardado;
