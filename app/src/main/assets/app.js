@@ -171,14 +171,14 @@ function desenharCasa() {
   const c = D.clima;   // alerta de chuva nas proximas 6 h (Tianguá)
   if (c && c.hourly) { const h0 = agora.getHours(), pp = c.hourly.precipitation_probability.slice(h0, h0 + 6), k = pp.findIndex(v => v >= 60);
     $("alertaChuva").innerHTML = k >= 0 ? `<div class="cartao lin" style="background:#1e78d6"><b>Chuva prevista às ${(h0 + k) % 24}h</b><span style="margin-left:auto" class="num">${pp[k]} %</span></div>` : ""; }
-  // curiosidades: historia, biblia e ceu
-  const sec = (cor, ico, rot, txt) => `<div style="display:flex;flex-direction:column;gap:3px"><div class="lin" style="gap:6px"><span style="color:${cor}">${ico}</span><span class="rot" style="color:${cor}">${rot}</span></div><div style="font-size:14px;line-height:1.35">${txt}</div></div>`;
+  // curiosidades: historia, biblia e ceu (tocar abre a explicacao completa)
+  const sec = (k, cor, ico, rot, txt) => `<div class="toque" onclick="abrirCuriosidade('${k}')" style="display:flex;flex-direction:column;gap:3px"><div class="lin" style="gap:6px"><span style="color:${cor}">${ico}</span><span class="rot" style="color:${cor}">${rot}</span><span class="fraco" style="margin-left:auto;font-size:13px">ler mais ›</span></div><div style="font-size:14px;line-height:1.35">${txt}</div></div>`;
   const div = `<div style="height:1px;background:var(--linha)"></div>`;
-  const cp = I && I.ceu && I.ceu.proximo;
+  const cp = I && I.ceu && I.ceu.proximo, bib = I && (typeof I.biblia === "string" ? { txt: I.biblia } : I.biblia);
   $("curiosidades").innerHTML = !I ? `<span class="fraco">buscando as curiosidades do dia...</span>` :
-    sec("var(--sol)", "◷", "Hoje na história", I.historia ? `${I.historia.ano}: ${I.historia.texto}` : "sem conexão com a Wikipédia agora") + div +
-    sec("#c9a7ff", "✝", "Na Bíblia", I.biblia) + div +
-    sec("var(--azul)", "★", cp ? (cp.hoje ? "Hoje no céu" + (cp.q.length > 10 ? " · " + cp.q.slice(11, 16) : "") : "No céu · " + dataCurta(cp.q)) : "No céu", cp ? cp.txt : "");
+    sec("historia", "var(--sol)", "◷", "Hoje na história", I.historia ? `${I.historia.ano}: ${I.historia.texto}` : "sem conexão com a Wikipédia agora") + div +
+    sec("biblia", "#c9a7ff", "✝", "Na Bíblia", bib ? bib.txt : "") + div +
+    sec("ceu", "var(--azul)", "★", cp ? (cp.hoje ? "Hoje no céu" + (cp.q.length > 10 ? " · " + cp.q.slice(11, 16) : "") : "No céu · " + dataCurta(cp.q)) : "No céu", cp ? cp.txt : "");
   // futebol
   const f = I && I.futebol;
   if (f) { const p = f.proximo, t = f.tabela, dt = p ? new Date(p.data + "T12:00") : null;
@@ -202,6 +202,26 @@ function desenharCasa() {
   const prox = I && I.ceu && I.ceu.lista && I.ceu.lista[0];
   $("ceuResumo").innerHTML = prox ? (prox.txt.match(/<b>(.*?)<\/b>/) || ["", ""])[1] + "<br>" + quandoCeu(prox) : "...";
 }
+function abrirCuriosidade(k) {
+  const I = D.inicio; if (!I) return;
+  let cor, rot, titulo, corpo, extra = "";
+  if (k === "historia") { const h = I.historia || {}; cor = "var(--sol)"; rot = "Hoje na história";
+    titulo = h.ano ? h.ano + ": " + h.texto : "Sem conexão"; corpo = h.mais || "A Wikipédia não trouxe mais detalhes sobre este fato.";
+    if (h.titulo) extra = `<div class="fraco" style="font-size:13px">Fonte: Wikipédia, artigo "${h.titulo}"</div>`; }
+  else if (k === "biblia") { const b = typeof I.biblia === "string" ? { txt: I.biblia } : I.biblia; cor = "#c9a7ff"; rot = "Na Bíblia"; titulo = b.txt; corpo = b.mais || ""; }
+  else { const c = I.ceu.proximo || {}; cor = "var(--azul)"; rot = c.hoje ? "Hoje no céu" : "No céu · " + dataCurta(c.q || I.hoje);
+    titulo = c.txt || ""; corpo = c.mais || ""; extra = `<button class="botao" onclick="fecharModal();ir('ceu')">Ver os próximos eventos no céu</button>`; }
+  $("modalCaixa").innerHTML = `<div class="lin"><span class="rot" style="color:${cor}">${rot}</span><span class="toque fraco" style="margin-left:auto;font-size:22px;padding:0 4px" onclick="fecharModal()">✕</span></div>
+    <div style="font-size:17px;font-weight:700;line-height:1.35">${titulo}</div><div style="font-size:15px;line-height:1.55;color:var(--cinza)">${corpo}</div>${extra}`;
+  $("modal").classList.add("aberto");
+}
+function abrirEventoCeu(i) {
+  const e = (D.ceuLista || [])[i]; if (!e) return;
+  $("modalCaixa").innerHTML = `<div class="lin"><span class="rot" style="color:var(--azul)">${e.hoje ? "Hoje" : dataCurta(e.q)}${e.q.length > 10 ? " · " + e.q.slice(11, 16) : ""}</span><span class="toque fraco" style="margin-left:auto;font-size:22px;padding:0 4px" onclick="fecharModal()">✕</span></div>
+    <div style="font-size:17px;font-weight:700;line-height:1.35">${e.txt}</div><div style="font-size:15px;line-height:1.55;color:var(--cinza)">${e.mais || ""}</div>`;
+  $("modal").classList.add("aberto");
+}
+function fecharModal() { $("modal").classList.remove("aberto"); }
 function desenharCeu() {
   const I = D.inicio, agora = new Date(); if (!I) return;
   const cl = I.clima || {};
@@ -219,7 +239,8 @@ function desenharCeu() {
     <div class="cartao" style="display:flex;flex-direction:column;gap:4px"><div class="rot">Lua</div><div class="lin" style="gap:10px">${luaSvg}<div><b>${L.nome}</b><div class="num cinza" style="font-size:13px">${L.ilum} % iluminada</div></div></div>
      <div class="num cinza" style="font-size:13px">nova ${dataCurta(L.nova)} · cheia ${dataCurta(L.cheia)}</div></div>`;
   const cores = ["var(--cinza)", "var(--cinza)", "var(--azul)", "var(--sol)", "var(--laranja)"];
-  $("ceuLista").innerHTML = (I.ceu.lista || []).map(e => `<div class="lin" style="gap:10px;align-items:center"><div style="width:62px;flex:none;text-align:center;background:var(--cartao2);border-radius:8px;padding:3px 0">
+  D.ceuLista = I.ceu.lista || [];
+  $("ceuLista").innerHTML = (I.ceu.lista || []).map((e, i) => `<div class="lin toque" onclick="abrirEventoCeu(${i})" style="gap:10px;align-items:center"><div style="width:62px;flex:none;text-align:center;background:var(--cartao2);border-radius:8px;padding:3px 0">
       <div class="num" style="font-size:14px;color:var(--sol)">${e.hoje ? "hoje" : dataCurta(e.q)}</div><div class="cinza" style="font-size:11px">${e.q.length > 10 ? e.q.slice(11, 16) : "noite"}</div></div><div style="font-size:14px;line-height:1.35">${e.txt}</div></div>`).join("");
 }
 
@@ -686,6 +707,7 @@ function desenharHist() {
 const pilhaHist = [];
 const voltarOriginal = window.voltar;
 window.voltar = () => {
+  if ($("modal").classList.contains("aberto")) { fecharModal(); return true; }
   if (pilha.at(-1) === "hist" && pilhaHist.length) { pilhaHist.pop(); H.nivel = H.nivel === "hora" ? "dia" : "mes"; carregarHist(); return true; }
   return voltarOriginal();
 };

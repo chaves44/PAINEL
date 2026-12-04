@@ -70,6 +70,9 @@ canvas{width:100%;display:block}
 .agMais{border:2px dashed var(--linha);border-radius:16px;display:grid;place-items:center;color:var(--verde);font-size:34px;font-weight:300;padding:10px;flex:0 0 auto}
 .seta{font-size:40px;line-height:.8;color:#fff;padding:6px 26px;font-weight:700}
 
+.modal{position:fixed;inset:0;background:rgba(5,7,9,.78);display:none;align-items:flex-end;justify-content:center;z-index:50;padding:12px}
+.modal.aberto{display:flex}
+.modalCaixa{background:var(--cartao);border-radius:20px;padding:16px 18px 18px;max-height:82vh;overflow-y:auto;width:100%;max-width:560px;display:flex;flex-direction:column;gap:10px}
 </style></head>
 <body>
 
@@ -80,7 +83,7 @@ canvas{width:100%;display:block}
   <span class="voltar toque" onclick="ir('ajustes')" aria-label="Ajustes" style="font-size:20px">⚙</span></div>
  <div class="cartao grade2" style="gap:14px" id="climaDuplo"></div>
  <div id="alertaChuva"></div>
- <div class="cartao toque" onclick="ir('ceu')" id="curiosidades" style="display:flex;flex-direction:column;gap:8px"></div>
+ <div class="cartao" id="curiosidades" style="display:flex;flex-direction:column;gap:8px"></div>
  <div class="cartao" id="futebol" style="display:flex;flex-direction:column;gap:6px"></div>
  <div class="grade2" style="display:grid">
   <div class="cartao toque meio" style="display:flex;flex-direction:column;align-items:center;gap:2px" onclick="ir(D.robo && trabalhando(D.robo.estado) && comodoAtivo() ? 'limpeza' : 'robo')"><img src="img/maradona.png" alt="" style="height:56px"><b>Maradona</b><div id="roboResumo" style="font-size:13px;text-align:center">...</div></div>
@@ -89,6 +92,8 @@ canvas{width:100%;display:block}
   <div class="cartao toque meio" style="display:flex;flex-direction:column;align-items:center;gap:2px" onclick="ir('ceu')"><svg width="56" height="56" viewBox="0 0 40 40" aria-hidden="true"><path d="M4 26h32" stroke="#8b96a2" stroke-width="2" stroke-linecap="round"/><path d="M11 26a9 9 0 0 1 18 0" fill="#ffc83d"/><path d="M20 8v4M8.5 13.5l2.8 2.8M31.5 13.5l-2.8 2.8" stroke="#ffc83d" stroke-width="2" stroke-linecap="round"/><circle cx="31" cy="33" r="0"/></svg><b>Céu e tempo</b><div id="ceuResumo" style="font-size:13px;text-align:center" class="cinza">...</div></div>
  </div>
 </section>
+
+<div class="modal" id="modal" onclick="if(event.target===this)fecharModal()"><div class="modalCaixa" id="modalCaixa"></div></div>
 
 <!-- CEU E TEMPO -->
 <section class="tela" id="t-ceu" style="overflow-y:auto">
