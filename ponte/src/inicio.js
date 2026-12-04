@@ -46,9 +46,16 @@ async function historia(hoje) {
     const ev = (j.selected || []).filter(e => e.text && e.text.length >= 30 && e.text.length <= 160);
     if (!ev.length) throw 0;
     const e = ev[(+d) % ev.length];
-    const pg = (e.pages || []).filter(x => x.extract && x.extract.length > 80);
-    const mais = pg.slice(0, 2).map(x => x.extract.replace(/\s+/g, " ").trim()).join(" ").slice(0, 900);
-    return { ano: e.year, texto: e.text.replace(/\s+/g, " ").trim(), mais, titulo: pg[0] ? pg[0].normalizedtitle || pg[0].title : "" };
+    // escolhe a pagina que mais fala do proprio acontecimento (nao do pais, cargo ou cidade citados)
+    const txt = e.text.toLowerCase();
+    const GENERICO = /\b(país|países|estado soberano|capital|cidade|município|freguesia|continente|cargo|título|oceano|região|língua|idioma|religião)\b/i;
+    const EVENTO = /\b(acidente|desastre|batalha|guerra|tratado|revolução|eleição|ataque|atentado|naufrágio|incêndio|terremoto|sismo|lançamento|missão|fundação|independência|morte|assassinato|golpe)\b/i;
+    const nota = x => { const t = (x.normalizedtitle || x.titles?.normalized || x.title || "").replace(/_/g, " "), d = x.description || "", ex = x.extract || "";
+      let n = 0; if (txt.includes(t.toLowerCase())) n += 2; if (t.split(" ").length >= 2) n += 1; if (EVENTO.test(t) || EVENTO.test(d)) n += 3;
+      if (GENERICO.test(d) || GENERICO.test(ex.slice(0, 160))) n -= 4; if (/^\d{4}$/.test(t)) n -= 5; return n; };
+    const pg = (e.pages || []).filter(x => x.extract && x.extract.length > 80).sort((x, y) => nota(y) - nota(x));
+    const mais = pg[0] ? pg[0].extract.replace(/\s+/g, " ").trim().slice(0, 900) : "";
+    return { ano: e.year, texto: e.text.replace(/\s+/g, " ").trim(), mais, titulo: pg[0] ? (pg[0].normalizedtitle || pg[0].title || "").replace(/_/g, " ") : "" };
   } catch { return null; }
 }
 
@@ -112,7 +119,7 @@ function futebol(hoje) {
 
 export async function inicio(ctx) {
   const hoje = hojeLocal(), agora = new Date();
-  const chave = "https://inicio.painel/v4/" + hoje + "/" + agora.getUTCHours() + "-" + Math.floor(agora.getUTCMinutes() / 20);
+  const chave = "https://inicio.painel/v5/" + hoje + "/" + agora.getUTCHours() + "-" + Math.floor(agora.getUTCMinutes() / 20);
   const cache = caches.default;
   const guardado = await cache.match(chave);
   if (guardado) return guardado;
